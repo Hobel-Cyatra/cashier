@@ -1,0 +1,3 @@
+[env]
+# Let cc discover Visual Studio even when a global CC points to MinGW.
+CC_x86_64_pc_windows_msvc = ""

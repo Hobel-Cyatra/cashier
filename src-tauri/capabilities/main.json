@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The local main window can load and change its theme and reveal itself after initialization.",
+  "windows": ["main"],
+  "permissions": ["allow-get-preferences", "allow-set-theme", "core:window:allow-show"]
+}

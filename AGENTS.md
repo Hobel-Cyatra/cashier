@@ -1,0 +1,12 @@
+# Working in Hobel Cyatra
+
+Read this file and inspect relevant code and tests before editing. Keep changes focused, reuse established patterns and skip unrelated refactors, speculative features and unused layers. Update the README when workflows change.
+
+- Use npm and the committed npm and Cargo lockfiles. Add stable, compatible dependencies only when existing code or platform features cannot do the job.
+- Keep SvelteKit 3 static with strict TypeScript, Svelte 5 runes and no server runtime. Put routes in `src/routes` and shared state and typed IPC in `src/lib`. Keep business logic in Rust.
+- Use natural Indonesian for all user-visible strings, including accessible labels, errors and installer copy. Use `id-ID` for local formatting. Keep identifiers, comments, logs, tests, documentation and commit messages in English.
+- Use Carbon Components Svelte, Carbon Icons Svelte and Carbon tokens. Preserve keyboard access and focus. Keep CSS limited to layout needs. Apply Gray 10 or Gray 80 at the document root. Persist the preference in SQLite and follow live OS changes only in system mode.
+- Keep Tauri 2 commands narrow in `src-tauri/src/lib.rs`. Validate untrusted requests in Rust. Keep SQL in `database.rs`, bind parameters and transact multi-step writes. Append immutable SQL migrations under `src-tauri/migrations` and register them in order. Never edit user data for tests.
+- Keep capabilities and CSP minimal. Never expose raw SQL, arbitrary filesystem or shell access, secrets or technical errors to the UI. Keep agent configuration repository-local and send no private data to remote tools.
+- Start with `npm ci` and `npm run dev`. Use only Vitest and Rust unit tests plus isolated Rust integration tests. Do not add browser, GUI, end-to-end or visual regression automation.
+- Run `npm run format`, `npm run format:check`, `npm run check`, `npm run lint` and `npm test` for relevant changes. Verify release or packaging changes with `npm run build`. Report actual outcomes, assumptions, skipped checks and unresolved issues.
