@@ -10,3 +10,13 @@ Read this file and inspect relevant code and tests before editing. Keep changes 
 - Keep capabilities and CSP minimal. Never expose raw SQL, arbitrary filesystem or shell access, secrets or technical errors to the UI. Keep agent configuration repository-local and send no private data to remote tools.
 - Start with `npm ci` and `npm run dev`. Use only Vitest and Rust unit tests plus isolated Rust integration tests. Do not add browser, GUI, end-to-end or visual regression automation.
 - Run `npm run format`, `npm run format:check`, `npm run check`, `npm run lint` and `npm test` for relevant changes. Verify release or packaging changes with `npm run build`. Report actual outcomes, assumptions, skipped checks and unresolved issues.
+
+## Form validation
+
+Apply these rules to every form and all important inputs, including standalone controls, dialogs and multi-step flows.
+
+- Validate as soon as the client can evaluate a rule. Use `oninput` while typing and `onchange` for selections or committed values. Recheck dependent fields and clear resolved errors immediately.
+- Show a clear Indonesian message beside each invalid field. Name the field, explain what is wrong and how to fix it. Use Carbon's invalid state and associate the message with the input for screen readers. Map field-specific Rust errors to the same controls.
+- When a change fails validation, keep or return focus to the affected input. On a failed submission, step transition or backend validation, reveal and automatically focus the first invalid input in form order. Never trap focus or interrupt typing by moving to another field.
+- When the client can fully validate a form or step, disable Submit or Next until all applicable fields are valid. Explain what is missing or invalid inline before submission. Guard keyboard submission too, and always revalidate in Rust.
+- Cover live feedback, focus, disabled actions and recovery after correction in component tests.

@@ -26,6 +26,7 @@
     "build": "tauri build --ci"
   },
   "dependencies": {
+    "@carbon/charts-svelte": "^1.22.18",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",
     "carbon-components-svelte": "^0.114.12",
@@ -53,6 +54,8 @@
     "vitest": "^5.1.2"
   },
   "allowScripts": {
+    "@carbon/charts": false,
+    "@carbon/charts-svelte": false,
     "carbon-components-svelte": false
   }
 }
