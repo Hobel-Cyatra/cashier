@@ -4,12 +4,11 @@
   import Modal from 'carbon-components-svelte/src/Modal/Modal.svelte';
   import TrashCan from 'carbon-icons-svelte/lib/TrashCan.svelte';
   import Edit from 'carbon-icons-svelte/lib/Edit.svelte';
-  import { allowLeave, can, issue, titles } from '../app.svelte.js';
+  import { allowLeave, call, can, issue, titles } from '../app.svelte.js';
   import { entryKinds, dateTime } from '../cash/model.js';
   import { digits } from './validation.js';
   import Form from '../ui/Form.svelte';
   import Field from '../ui/Field.svelte';
-  import Chart from '../ui/Chart.svelte';
   import type { Data, Rule, Save } from './types.js';
   import { tick } from 'svelte';
   let { data, save }: { data: Data; save: Save } = $props();
@@ -17,8 +16,6 @@
     minimum = $state('');
   let start = $state(''),
     end = $state(''),
-    filter = $state(''),
-    moduleKey = $state(''),
     remove = $state<number>(),
     failure = $state(''),
     busy = $state(false);
@@ -30,37 +27,35 @@
       (e) => (!start || e.time.slice(0, 10) >= start) && (!end || e.time.slice(0, 10) <= end),
     ),
   );
-  const filtered = $derived(
-    entries.filter((e) => !filter || (e.time.startsWith(filter) && e.module === moduleKey)),
-  );
-  const days = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' });
-  const day = (key: string) => days.format(new Date(key + 'T00:00:00'));
-  const points = $derived.by(() => {
-    const counts: Record<string, Record<string, bigint>> = {};
-    for (const entry of entries) {
-      const date = entry.time.slice(0, 10);
-      const parts = (counts[date] ??= {});
-      parts[entry.module] = (parts[entry.module] ?? 0n) + 1n;
+  let path = $state(''),
+    showPath = $state(false),
+    copyResult = $state(''),
+    copying = $state(false),
+    pathError = $state('');
+  let logTrigger = $state<HTMLButtonElement | null>(null);
+  async function logLocation() {
+    pathError = '';
+    try {
+      path = await call<string>('log_path');
+      copyResult = '';
+      showPath = true;
+    } catch (e) {
+      pathError = issue(e).message;
     }
-    return Object.keys(counts)
-      .sort()
-      .flatMap((date) =>
-        Object.entries(counts[date]!).map(([key, value]) => ({
-          label: day(date),
-          group: titles[key] ?? key,
-          value,
-        })),
-      );
-  });
-  async function select(label: string, group: string) {
-    const row = entries.find(
-      (e) => day(e.time.slice(0, 10)) === label && (titles[e.module] ?? e.module) === group,
-    );
-    if (row) {
-      filter = row.time.slice(0, 10);
-      moduleKey = row.module;
+  }
+  async function copyLogLocation() {
+    if (copying) return;
+    copying = true;
+    copyResult = '';
+    try {
+      await navigator.clipboard.writeText(path);
+      showPath = false;
       await tick();
-      document.getElementById('list-log')?.focus();
+      logTrigger?.focus();
+    } catch {
+      copyResult = 'Lokasi log gagal disalin. Coba lagi atau salin lokasi secara manual.';
+    } finally {
+      copying = false;
     }
   }
   const ruleName = (kind: string) => entryKinds[kind as keyof typeof entryKinds] ?? kind;
@@ -190,39 +185,18 @@
 {:else}
   <div class="panel stack">
     <div class="fields">
-      <Field
-        type="date"
-        name="start"
-        label="Tanggal awal"
-        bind:value={start}
-        oninput={() => (filter = '')}
-      />
-      <Field
-        type="date"
-        name="end"
-        label="Tanggal akhir"
-        bind:value={end}
-        error={dateError}
-        oninput={() => (filter = '')}
-      />
+      <Field type="date" name="start" label="Tanggal awal" bind:value={start} />
+      <Field type="date" name="end" label="Tanggal akhir" bind:value={end} error={dateError} />
     </div>
-    <Chart
-      title="Aktivitas per hari"
-      kind="stacked"
-      money={false}
-      axis="Tanggal"
-      data={points}
-      onselect={select}
-    />
   </div>
   <div class="panel stack">
     <div class="row">
       <h2 id="list-log" tabindex="-1">Daftar aktivitas</h2>
-      {#if filter}
-        <span>{day(filter)} · {titles[moduleKey]}</span>
-        <Button size="small" kind="ghost" onclick={() => (filter = '')}>Semua aktivitas</Button>
-      {/if}
+      <Button bind:ref={logTrigger} size="small" kind="ghost" onclick={logLocation}>
+        Lokasi log kritis
+      </Button>
     </div>
+    {#if pathError}<p role="alert">{pathError}</p>{/if}
     <div class="table-scroll">
       <table class="records">
         <thead>
@@ -233,7 +207,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each filtered as entry (entry.id)}
+          {#each entries as entry (entry.id)}
             <tr>
               <td>{dateTime(entry.time)}</td><td>{titles[entry.module] ?? entry.module}</td><td>
                 {entities[entry.entity] ?? entry.entity}
@@ -258,6 +232,21 @@
       </table>
     </div>
   </div>
+  <Modal
+    bind:open={showPath}
+    passiveModal
+    modalHeading="Lokasi log kritis"
+    iconDescription="Tutup"
+    lazy
+  >
+    <div class="stack">
+      <p class="path">{path}</p>
+      <Button disabled={copying} onclick={copyLogLocation}>
+        {copyResult ? 'Coba lagi' : 'Salin lokasi'}
+      </Button>
+      {#if copyResult}<p role="alert">{copyResult}</p>{/if}
+    </div>
+  </Modal>
   {#if remove !== undefined}
     <!-- svelte-ignore event_directive_deprecated (Carbon dispatches modal events) -->
     <Modal
@@ -277,3 +266,10 @@
     </Modal>
   {/if}
 {/if}
+
+<style>
+  .path {
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+</style>

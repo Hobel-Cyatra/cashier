@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { isTauri } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { UnlistenFn } from '@tauri-apps/api/event';
@@ -38,12 +38,7 @@
   const systemDark = new MediaQuery('(prefers-color-scheme: dark)');
   const dark = $derived(carbonTheme(settings.theme, systemDark.current) === 'g80');
   const desktop = isTauri();
-  let checked = $state(false),
-    path = $state(''),
-    showPath = $state(false),
-    copyResult = $state('');
-  let copying = $state(false);
-  let logTrigger = $state<HTMLButtonElement | null>(null);
+  let checked = $state(false);
   const header = $derived(app.stage === 'home' ? app.title : 'Hobel Cyatra');
   const when = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
   function fail(e: unknown) {
@@ -64,30 +59,6 @@
       return;
     }
     if (app.page !== 'home' && !hasModule(app.page)) await go('home');
-  }
-  async function logLocation() {
-    try {
-      path = await call<string>('log_path');
-      copyResult = '';
-      showPath = true;
-    } catch (e) {
-      fail(e);
-    }
-  }
-  async function copyLogLocation() {
-    if (copying) return;
-    copying = true;
-    copyResult = '';
-    try {
-      await navigator.clipboard.writeText(path);
-      showPath = false;
-      await tick();
-      logTrigger?.focus();
-    } catch {
-      copyResult = 'Lokasi log gagal disalin. Coba lagi atau salin lokasi secara manual.';
-    } finally {
-      copying = false;
-    }
   }
   async function toggleFullScreen(e: KeyboardEvent) {
     if (e.key !== 'F11' || e.altKey || e.ctrlKey || e.metaKey || !desktop) return;
@@ -190,9 +161,6 @@
   {:else}<img src={logo} alt="" width="32" height="32" />{/if}
   <strong>{header}</strong>
   <span class="flex-space"></span>
-  {#if desktop}<Button bind:ref={logTrigger} kind="ghost" size="sm" onclick={logLocation}>
-      Lokasi log
-    </Button>{/if}
   <Button
     kind="ghost"
     size="sm"
@@ -289,21 +257,6 @@
     </div>
   </Modal>
 {/if}
-<Modal
-  bind:open={showPath}
-  passiveModal
-  modalHeading="Lokasi log kesalahan"
-  iconDescription="Tutup"
-  lazy
->
-  <div class="stack">
-    <p class="path">{path}</p>
-    <Button disabled={copying} onclick={copyLogLocation}>
-      {copyResult ? 'Coba lagi' : 'Salin lokasi'}
-    </Button>
-    {#if copyResult}<p role="alert">{copyResult}</p>{/if}
-  </div>
-</Modal>
 
 <style>
   .topbar {
@@ -333,10 +286,6 @@
   }
   :global(html[theme='g80']) img {
     filter: brightness(0) invert(1);
-  }
-  .path {
-    overflow-wrap: anywhere;
-    user-select: text;
   }
   .banner {
     padding: 0.75rem 1rem;

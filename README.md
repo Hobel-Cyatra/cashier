@@ -1,6 +1,6 @@
 # Hobel Cyatra
 
-Hobel Cyatra is a Windows x64 desktop application for managing cash accounts and recording counter transactions. The [v1 feature specification](docs/v1.0.0/features.md) describes its five modules and seven charts.
+Hobel Cyatra is a Windows x64 desktop application for managing cash accounts and recording counter transactions. The [v1 feature specification](docs/v1.0.0/features.md) describes its five modules and six charts.
 
 [Tauri 2](https://v2.tauri.app/start/frontend/sveltekit/) hosts a static SvelteKit 3 client in WebView2. Svelte 5, strict TypeScript 6, Carbon Components Svelte and Carbon Icons Svelte provide the UI. Rust owns the embedded SQLite database. The installed application requires no Node.js or database server.
 
@@ -75,6 +75,8 @@ The [Svelte MCP server](https://svelte.dev/docs/mcp/remote-setup) provides docum
 With Python 3 and the Codex system skill installer available, run `npm run setup:skills`. The script uses `CODEX_HOME` (default `~/.codex`) to find the installer and downloads [Superpowers 7.1.0](https://github.com/obra/superpowers/tree/v7.1.0/skills) and [Ponytail 5.4.0](https://github.com/DietrichGebert/ponytail/tree/v5.4.0/skills/ponytail) by commit into [`.agents/skills/`](https://developers.openai.com/codex/skills/). Open a new agent session for discovery. The script skips existing skill folders with a manifest. Review pinned revisions in `scripts/install-skills.py` before updating, then move aside only the affected generated folders and rerun setup. No global hooks or credentials are installed.
 
 ## Troubleshooting
+
+Open **Pengaturan Sistem → Log aktivitas → Lokasi log kritis** to view and copy the critical-log path. Successful copying closes the dialog and returns focus to the button. If copying fails, the dialog preserves the path and offers **Coba lagi**.
 
 - If port 1420 is busy, stop the previous dev server before restarting Tauri.
 - If SQLite linking fails with MinGW symbols, check `rustup show` for the MSVC host. The repository's `.cargo/config.toml` lets MSVC discovery take precedence over a generic `CC=gcc`.

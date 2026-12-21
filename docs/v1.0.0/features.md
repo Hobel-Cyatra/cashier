@@ -110,7 +110,7 @@ Use one input component and one money formatter across the whole application. Fo
 
 ### 2.6 Charts and underlying data
 
-Use Carbon Charts Svelte (`@carbon/charts-svelte`) in the existing account, transaction, session, and activity log views. Keep charts out of cashier entry forms and confirmation dialogs.
+Use Carbon Charts Svelte (`@carbon/charts-svelte`) in the existing account, transaction, and session views. Keep charts out of cashier entry forms, confirmation dialogs, and the activity log.
 
 - Derive each chart and its **Lihat data** (View data) table from the same records. Apply [read permissions](#31-permission-checks) in Rust before aggregation. Apply the same filters to both views, including records beyond the current page.
 - Label the period or session, axes, and units in Indonesian. Distinguish series with text as well as color in both themes. Start bars at zero and show negative balances on the opposite side of zero.
@@ -416,12 +416,12 @@ Keep the activity log until a user with the appropriate permission deletes it. E
 
 The content of the notes depends on the entity and operation. For important changes, the notes can contain the full data before and after the change. For lightweight activities, the notes may be empty.
 
-Show **Aktivitas per hari** (Activity per day) as stacked bars by module for the selected period. Count each retained log entry once. Selecting a segment filters the log to that date and module. Apply the same [access and display rules](#26-charts-and-underlying-data) as for other charts.
+Show the activity log as a table with date filters. Do not display an activity chart. Place a small **Lokasi log kritis** (Critical log location) button on this page, without a global top-bar action.
 
 ### 8.3 Critical error log
 
 - In `release` builds, log `panic` events and unexpected errors to a log file. During development, show the log in the terminal.
-- All users can view the log file location through a dialog and copy the location with a copy button.
+- Users with access to Log aktivitas can open the log file location dialog through **Lokasi log kritis**. Close the dialog after successful copying and restore focus to the trigger. If copying fails, keep the path visible, show an Indonesian error, and offer **Coba lagi** (Retry).
 - Where possible, also record the incident in the activity log.
 
 ## 9. Audit and data archiving
