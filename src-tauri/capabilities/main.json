@@ -1,6 +1,29 @@
 {
   "identifier": "main",
-  "description": "The local main window can load and change its theme and reveal itself after initialization.",
-  "windows": ["main"],
-  "permissions": ["allow-get-preferences", "allow-set-theme", "core:window:allow-show"]
+  "description": "Local desktop windows use authorized application commands and window lifecycle events.",
+  "windows": ["main", "counter"],
+  "permissions": [
+    "allow-get-preferences",
+    "allow-set-theme",
+    "allow-launch",
+    "allow-register-owner",
+    "allow-finish-setup",
+    "allow-login",
+    "allow-logout",
+    "allow-admin-snapshot",
+    "allow-admin-action",
+    "allow-cash-snapshot",
+    "allow-cash-execute",
+    "allow-open-counter",
+    "allow-show-cash",
+    "allow-close-counter",
+    "allow-log-path",
+    "allow-counter-open",
+    "core:window:allow-show",
+    "core:window:allow-destroy",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
 }

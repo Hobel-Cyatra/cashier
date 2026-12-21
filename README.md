@@ -1,8 +1,20 @@
 # Hobel Cyatra
 
-Hobel Cyatra is a Windows x64 desktop application. The first screen lets users choose a theme in Indonesian. This is the only application workflow so far.
+Hobel Cyatra is a Windows x64 desktop application for managing cash accounts and recording counter transactions. The [v1 feature specification](docs/v1.0.0/features.md) describes its five modules and seven charts.
 
 [Tauri 2](https://v2.tauri.app/start/frontend/sveltekit/) hosts a static SvelteKit 3 client in WebView2. Svelte 5, strict TypeScript 6, Carbon Components Svelte and Carbon Icons Svelte provide the UI. Rust owns the embedded SQLite database. The installed application requires no Node.js or database server.
+
+## First run
+
+1. Create the system owner and enter the store information. If interrupted, the application resumes at the unfinished step. Sign in with the owner's username, mobile number or email. Login expires at the end of the local day.
+2. In **Kas → Akun Kas**, create a **Tunai** account with its opening balance. In **Kas → Pengaturan Kas Cepat**, set the sales drawer and any default accounts. Add fee ranges for each service you offer. Ranges exclude the lower endpoint and include the upper one.
+3. Open **Kas Cepat → Pengaturan Akun** and activate the accounts. Check the actual drawer amount when opening a session. A deferred discrepancy requires an authorized adjustment in **Kas → Transaksi Kas** before closing.
+4. Use **F1–F6** for payment types and **F7** for history. Enter a principal amount to preview the service and platform fees. Review the values before confirming. Closing creates a draft. An authorized user must review and post it in **Kas → Kas Cepat** before another session can begin.
+5. In **Pengguna**, create roles or assign the built-in roles. Copy newly generated passwords immediately. **Saya** contains profile, password and theme settings. **Pengaturan Sistem** contains transaction description rules and the activity log.
+
+Administrators can delegate only permissions they already hold. The owner can assign any role. Use **Saya** to edit your own profile or change your password.
+
+Use **F11** to toggle full screen. Pin frequently used modules on the home page. **Lokasi log** shows the release error log location.
 
 ## Start on Windows
 
@@ -19,7 +31,7 @@ PowerShell users can use `npm.cmd` for every command if script policy blocks `np
 
 | Command                                   | Purpose                                                                |
 | ----------------------------------------- | ---------------------------------------------------------------------- |
-| `npm run dev:web`                         | Frontend preview only. Theme changes last for the page session.        |
+| `npm run dev:web`                         | Theme preview only. The authenticated workflows require Tauri.         |
 | `npm run check`                           | Sync SvelteKit types, run Svelte and TypeScript checks, and check Rust |
 | `npm run lint`                            | Run ESLint and Clippy with Rust warnings treated as errors             |
 | `npm run format` / `npm run format:check` | Apply or check Prettier and rustfmt                                    |
@@ -33,10 +45,9 @@ The release executable is `src-tauri/target/release/hobel-cyatra.exe`. The insta
 
 ## Project map
 
-- `src/routes/` contains the desktop shell, appearance page and error boundary. `vite.config.ts` configures SvelteKit's static fallback and dev server. SSR is disabled at the root.
-- `src/lib/preferences.svelte.ts` owns reactive preferences, typed Tauri IPC, and Indonesian error messages. Tests live beside the module.
-- `src-tauri/src/` holds the Tauri entry point and commands, preference types and SQLite operations. `src-tauri/tests/` exercises persistence and schema compatibility.
-- `src-tauri/tauri.conf.json` and `capabilities/main.json` restrict the local window to reading preferences, saving the theme and showing itself. The frontend has no SQL, shell or filesystem command.
+- `src/routes/` contains the desktop shell and error boundary. `src/lib/` contains shared state, typed IPC, administration, cash workflows and Carbon controls. Vitest tests live beside the components.
+- `src-tauri/src/` holds the Tauri entry point, authentication, permissions, SQLite operations and ledger. Rust tests use in-memory or temporary databases.
+- `src-tauri/tauri.conf.json` and `src-tauri/capabilities/main.json` restrict the local main and counter windows to application commands, lifecycle events and display controls. The frontend has no SQL, shell or filesystem command.
 - `wbl-logo.png` is the approved source wordmark. The Windows icon uses its W, isolated on a transparent square and converted with `npm run tauri -- icon <square.png>`. Keep the Windows assets in `src-tauri/icons/` and the NSIS strings in `src-tauri/installer/`.
 
 ## Preferences and migrations
@@ -46,6 +57,14 @@ On startup, Rust creates `%LOCALAPPDATA%\com.hobelcyatra.cashier\cashier.sqlite3
 Add numbered SQL files under `src-tauri/migrations/` and append their `include_str!` entries to `MIGRATIONS` in `database.rs`. Keep released migrations immutable. [rusqlite_migration](https://docs.rs/rusqlite_migration/) applies pending changes transactionally and owns `PRAGMA user_version`. Update the migration tests for each version. Test upgrades with temporary data.
 
 The default preference follows Windows, including changes while running. Carbon Gray 10 is light and Gray 80 is dark. The [Carbon theme](https://github.com/carbon-design-system/carbon-components-svelte#theming) applies to the document before the desktop window opens. Failed writes restore the previous choice.
+
+User passwords are hashed with Argon2id. The local database also holds personal data, session state and financial records. Restrict access to the Windows account and protect backups. Release errors go to `critical.log` alongside the database. Debug errors go to the terminal.
+
+Rupiah amounts use one signed 64-bit integer per amount at scale six. The IPC contract uses decimal strings, for example `"2600000.89765"`. Preserve the versioned currency and scale when moving data. A future PostgreSQL deployment can copy the integer units into `BIGINT`. Follow [the migration checks](docs/v1.0.0/features.md#102-migration-and-integrity-checks) before switching databases.
+
+### Optional PostgreSQL portability test
+
+Set `PG_BIN` to a local PostgreSQL installation's binary directory. Run `cargo test --locked --manifest-path src-tauri/Cargo.toml --test money_portability -- --ignored` to exercise SQLite INTEGER and PostgreSQL BIGINT using temporary data. This test starts a single-user backend without a network listener. It never connects to a running database.
 
 ## Optional repository tools
 

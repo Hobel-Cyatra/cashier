@@ -9,10 +9,8 @@
   import { isTauri } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import Theme from 'carbon-components-svelte/src/Theme/Theme.svelte';
-  import Header from 'carbon-components-svelte/src/UIShell/Header.svelte';
-  import Content from 'carbon-components-svelte/src/UIShell/Content.svelte';
+  import './app.css';
   import { carbonTheme, loadPreferences, settings } from '#lib/preferences.svelte.js';
-  import logo from '../../wbl-logo.png';
   import icon from '../../src-tauri/icons/icon.ico';
 
   let { children } = $props();
@@ -31,15 +29,4 @@
 </svelte:head>
 
 <Theme theme={carbonTheme(settings.theme, systemDark.current)} />
-<Header platformName="Hobel Cyatra" uiShellAriaLabel="Hobel Cyatra">
-  {#snippet company()}<img src={logo} alt="WBL" height="32" />{/snippet}
-</Header>
-<Content>
-  {@render children()}
-</Content>
-
-<style>
-  :global(html[theme='g80']) img {
-    filter: brightness(0) invert(1);
-  }
-</style>
+{@render children()}

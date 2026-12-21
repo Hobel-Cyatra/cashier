@@ -1,0 +1,366 @@
+<script lang="ts">
+  import Button from 'carbon-components-svelte/src/Button/Button.svelte';
+  import Add from 'carbon-icons-svelte/lib/Add.svelte';
+  import { can, allowLeave } from '../app.svelte.js';
+  import Form from '../ui/Form.svelte';
+  import Field from '../ui/Field.svelte';
+  import Chart from '../ui/Chart.svelte';
+  import { parseMoney, units } from '../ui/money.js';
+  import { dailyBalances } from './reports.js';
+  import {
+    accountName,
+    amountError,
+    canonical,
+    choices,
+    dateTime,
+    descriptionError,
+    entryKinds,
+    focusAfterUpdate,
+    localTime,
+    rp,
+    type Snapshot,
+    type Save,
+  } from './model.js';
+
+  let { data, save, initial }: { data: Snapshot; save: Save; initial?: number } = $props();
+  const options = $derived(choices(data.accounts));
+  const active = $derived(data.active);
+  const name = (account: number) => accountName(data.accounts, account);
+  const locked = (accounts: number[]) => active?.accounts.some((a) => accounts.includes(a.account));
+  const restriction = $derived(
+    'Akun digunakan oleh sesi #' +
+      active?.id +
+      '. Simpan sebagai draf dan bukukan setelah sesi ditutup.',
+  );
+  const originals = $derived(
+    data.transactions.filter(
+      (e) =>
+        e.status === 'posted' &&
+        !e.session &&
+        !['session', 'reversal', 'opening'].includes(e.kind) &&
+        !data.transactions.some((r) => r.reversal === e.id),
+    ),
+  );
+  const today = $derived.by(() => {
+    void data;
+    return localTime().slice(0, 10);
+  });
+  let start = $state(localTime().slice(0, 8) + '01');
+  let end = $state(localTime().slice(0, 10));
+  let filter = $derived(String(initial ?? ''));
+  let day = $state('');
+  let trigger: HTMLElement | null;
+  const dateError = $derived(
+    !end || !start
+      ? 'Isi tanggal awal dan akhir.'
+      : end < start
+        ? 'Pilih tanggal akhir pada atau setelah tanggal awal.'
+        : end > today
+          ? 'Pilih tanggal akhir hingga hari ini.'
+          : '',
+  );
+  const points = $derived(
+    filter && !dateError ? dailyBalances(data.transactions, Number(filter), start, end) : [],
+  );
+  const entries = $derived(
+    data.transactions.filter((e) => {
+      if (!filter) return true;
+      const date = (e.posted ?? e.created).slice(0, 10);
+      return (
+        !dateError &&
+        e.lines.some((l) => l.account === Number(filter)) &&
+        (day ? e.posted?.slice(0, 10) === day : date >= start && date <= end)
+      );
+    }),
+  );
+  let creating = $state(false);
+  let kind = $state('income');
+  let account = $state('');
+  let destination = $state('');
+  let amount = $state('');
+  let reversal = $state('');
+  let description = $state('');
+  let adjustment = $state('');
+  const transfer = $derived(kind === 'transfer');
+  const reverse = $derived(kind === 'reversal');
+  const original = $derived(originals.find((e) => e.id === Number(reversal)));
+  const blocked = $derived(
+    locked(
+      reverse
+        ? (original?.lines.map((l) => l.account) ?? [])
+        : transfer
+          ? [Number(account), Number(destination)]
+          : [Number(account)],
+    ),
+  );
+  const errors = $derived({
+    account: !reverse && !account ? 'Pilih akun kas untuk transaksi ini.' : '',
+    destination:
+      transfer && (!destination || destination === account)
+        ? 'Pilih akun tujuan yang berbeda dari akun sumber.'
+        : '',
+    amount: reverse
+      ? ''
+      : amountError(amount, 'nominal', kind === 'adjustment' ? 'signed' : 'positive'),
+    reversal: reverse && !original ? 'Pilih transaksi yang sudah dibukukan dan belum dibalik.' : '',
+    description: descriptionError(data, kind, description),
+  });
+  const detail = $derived(
+    reverse
+      ? 'pembalikan transaksi #' + reversal
+      : entryKinds[kind as keyof typeof entryKinds].toLowerCase() +
+          ' ' +
+          rp(parseMoney(amount) ?? 0n) +
+          ' · ' +
+          name(Number(account)) +
+          (transfer ? ' → ' + name(Number(destination)) : ''),
+  );
+  function reset() {
+    creating = false;
+    amount = description = reversal = destination = '';
+    kind = 'income';
+  }
+  async function submit(post: boolean) {
+    await save({
+      action: 'transaction',
+      kind,
+      description,
+      post,
+      ...(reverse
+        ? { reversal: Number(reversal) }
+        : {
+            account: Number(account),
+            amount: canonical(amount),
+            ...(transfer ? { destination: Number(destination) } : {}),
+          }),
+    });
+    reset();
+  }
+  function selectDay(label: string) {
+    trigger = document.activeElement as HTMLElement;
+    day = points.find((p) => p.label === label)?.key ?? '';
+    void focusAfterUpdate('clear-day');
+  }
+</script>
+
+{#if active && units(active.discrepancy) !== 0n}
+  <section class="panel stack">
+    <h2>Selisih pembukaan sesi #{active.id}</h2>
+    <p>{name(active.drawer)} · Aktual {rp(active.actual)} · Selisih {rp(active.discrepancy)}</p>
+    {#if can('cash.transaction.adjust')}
+      <Form
+        errors={{ adjustmentDescription: descriptionError(data, 'adjustment', adjustment) }}
+        label="Bukukan penyesuaian"
+        confirm={'Sesuaikan saldo awal ' +
+          name(active.drawer) +
+          ' sebesar ' +
+          rp(active.discrepancy) +
+          ' untuk sesi #' +
+          active.id +
+          '?'}
+        submit={() => save({ action: 'adjust', session: active!.id, description: adjustment })}
+      >
+        <Field
+          name="adjustmentDescription"
+          label="Keterangan penyesuaian"
+          type="textarea"
+          bind:value={adjustment}
+        />
+      </Form>
+    {/if}
+  </section>
+{/if}
+{#if can('cash.transaction.create')}
+  {#if creating}
+    <section class="panel stack">
+      <h2>Transaksi baru</h2>
+      <Form
+        {errors}
+        label="Simpan Draf"
+        confirm={'Simpan draf ' + detail + '?'}
+        submit={() => submit(false)}
+        alternate={can('cash.transaction.post')
+          ? {
+              label: 'Bukukan',
+              confirm: 'Bukukan ' + detail + '?',
+              submit: () => submit(true),
+              disabled: blocked,
+            }
+          : undefined}
+      >
+        <div class="fields">
+          <Field
+            name="kind"
+            label="Jenis transaksi"
+            type="select"
+            bind:value={kind}
+            options={Object.entries(entryKinds)
+              .filter(([value]) => !['opening', 'session'].includes(value))
+              .map(([value, label]) => ({ value, label }))}
+            autofocus
+          />
+          {#if reverse}
+            <Field
+              name="reversal"
+              label="Transaksi asal"
+              type="select"
+              bind:value={reversal}
+              options={[
+                { value: '', label: 'Pilih transaksi' },
+                ...originals.map((e) => ({
+                  value: String(e.id),
+                  label: '#' + e.id + ' · ' + entryKinds[e.kind] + ' · ' + e.description,
+                })),
+              ]}
+            />
+            {#each original?.lines ?? [] as line (line.account)}
+              <p>{name(line.account)} · {rp(-units(line.amount))}</p>
+            {/each}
+          {:else}
+            <Field
+              name="account"
+              label={transfer ? 'Akun sumber' : 'Akun'}
+              type="select"
+              bind:value={account}
+              {options}
+            />
+            {#if transfer}<Field
+                name="destination"
+                label="Akun tujuan"
+                type="select"
+                bind:value={destination}
+                {options}
+              />{/if}
+            <Field
+              name="amount"
+              label={kind === 'adjustment' ? 'Nominal perubahan (+/−)' : 'Nominal'}
+              type="money"
+              bind:value={amount}
+            />
+          {/if}
+        </div>
+        <Field name="description" label="Keterangan" type="textarea" bind:value={description} />
+        {#if blocked}<p class="error" role="status">{restriction}</p>{/if}
+      </Form>
+      <Button
+        kind="ghost"
+        onclick={async () => {
+          if (await allowLeave()) reset();
+        }}
+      >
+        Batal
+      </Button>
+    </section>
+  {:else}
+    <Button
+      icon={Add}
+      onclick={() => {
+        account = filter;
+        creating = true;
+      }}
+    >
+      Tambah transaksi
+    </Button>
+  {/if}
+{/if}
+<div class="fields">
+  <Field
+    name="filterAccount"
+    label="Riwayat akun"
+    type="select"
+    bind:value={filter}
+    oninput={() => (day = '')}
+    options={[{ value: '', label: 'Semua akun' }, ...options.slice(1)]}
+  />
+  {#if filter}
+    <Field
+      name="start"
+      label="Dari tanggal"
+      type="date"
+      bind:value={start}
+      oninput={() => (day = '')}
+      error={start ? '' : 'Isi tanggal awal.'}
+    />
+    <Field
+      name="end"
+      label="Sampai tanggal"
+      type="date"
+      bind:value={end}
+      oninput={() => (day = '')}
+      error={dateError}
+    />
+  {/if}
+</div>
+{#if filter && !dateError}
+  <Chart
+    title={'Tren saldo harian · ' + name(Number(filter))}
+    axis="Tanggal pembukuan"
+    kind="line"
+    data={points}
+    onselect={selectDay}
+  />
+{/if}
+<section class="panel stack">
+  <h2>
+    {day
+      ? 'Pembukuan pada ' +
+        new Date(day + 'T00:00:00').toLocaleDateString('id-ID', { dateStyle: 'long' })
+      : 'Daftar transaksi'}
+  </h2>
+  {#if day}<Button
+      id="clear-day"
+      kind="ghost"
+      onclick={() => {
+        day = '';
+        trigger?.focus();
+      }}
+    >
+      Kembali ke tren saldo
+    </Button>{/if}
+  {#if !entries.length}<p>Tidak ada data yang sesuai.</p>
+  {:else}
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Transaksi</th><th>Waktu</th><th>Akun dan perubahan</th><th>Keterangan</th><th>
+              Status
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each entries as entry (entry.id)}
+            <tr>
+              <th scope="row">
+                #{entry.id} · {entryKinds[entry.kind]}{entry.session
+                  ? ' #' + entry.session
+                  : ''}{entry.reversal ? ' #' + entry.reversal : ''}
+              </th>
+              <td>{dateTime(entry.posted ?? entry.created)}</td>
+              <td>
+                {#each entry.lines as line (line.account)}<div>
+                    {name(line.account)} · {rp(line.amount)}
+                  </div>{/each}
+              </td>
+              <td>{entry.description}</td>
+              <td>
+                {entry.status === 'posted' ? 'Dibukukan' : 'Draf'}
+                {#if entry.status === 'draft' && entry.kind !== 'session' && can('cash.transaction.post')}
+                  {const blockedDraft = $derived(locked(entry.lines.map((l) => l.account)))}
+                  {#if blockedDraft}<p class="error">{restriction}</p>{/if}
+                  <Form
+                    dirty={false}
+                    disabled={blockedDraft}
+                    label="Bukukan"
+                    confirm={'Bukukan transaksi #' + entry.id + '?'}
+                    submit={() => save({ action: 'post', id: entry.id })}
+                  />
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
+</section>

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
 import { invoke } from '@tauri-apps/api/core';
 import { carbonTheme, loadPreferences, settings } from './preferences.svelte.js';
-import Page from '../routes/+page.svelte';
+import Page from './ThemePicker.svelte';
 import Layout from '../routes/+layout.svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true }));

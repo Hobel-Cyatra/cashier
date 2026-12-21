@@ -1,0 +1,128 @@
+body {
+  margin: 0;
+  background: var(--cds-background);
+  color: var(--cds-text-primary);
+  font-family: 'IBM Plex Sans', sans-serif;
+}
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 400;
+}
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+h3 {
+  font-size: 1rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.eyebrow,
+.muted {
+  color: var(--cds-text-secondary);
+}
+.eyebrow {
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+.error {
+  color: var(--cds-text-error);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.panel {
+  padding: var(--cds-spacing-06);
+  background: var(--cds-layer-01);
+  min-width: 0;
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cds-spacing-05);
+  align-content: start;
+  min-width: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.workspace {
+  display: flex;
+  align-items: flex-start;
+  min-height: calc(100vh - 2.5rem);
+}
+.sidenav {
+  display: flex;
+  flex: 0 0 14rem;
+  flex-direction: column;
+  background: var(--cds-layer-01);
+  position: sticky;
+  top: 2.5rem;
+  height: calc(100vh - 2.5rem);
+  overflow: auto;
+  padding: 0.5rem 0;
+}
+.sidenav .bx--btn {
+  width: 100%;
+  justify-content: flex-start;
+  max-width: none;
+}
+.body {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: clamp(0.75rem, 2.5vw, 2rem);
+  max-width: 100%;
+}
+.table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+table:not([class]),
+.records {
+  width: 100%;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+:is(table:not([class]), .records) :is(th, td) {
+  padding: 0.625rem 0.875rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--cds-border-subtle-01);
+}
+:is(table:not([class]), .records) th {
+  font-weight: 600;
+  background: var(--cds-layer-accent-01);
+}
+:is(table:not([class]), .records) tbody tr:hover {
+  background: var(--cds-layer-hover-01);
+}
+@media (max-width: 760px) {
+  .workspace {
+    display: block;
+  }
+  .sidenav {
+    position: static;
+    flex-direction: row;
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .sidenav .bx--btn {
+    width: auto;
+  }
+  .panel {
+    padding: 1rem;
+  }
+}
