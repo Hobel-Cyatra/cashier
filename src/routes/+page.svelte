@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { isTauri } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import type { UnlistenFn } from '@tauri-apps/api/event';
@@ -42,6 +42,8 @@
     path = $state(''),
     showPath = $state(false),
     copyResult = $state('');
+  let copying = $state(false);
+  let logTrigger = $state<HTMLButtonElement | null>(null);
   const header = $derived(app.stage === 'home' ? app.title : 'Hobel Cyatra');
   const when = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
   function fail(e: unknown) {
@@ -70,6 +72,21 @@
       showPath = true;
     } catch (e) {
       fail(e);
+    }
+  }
+  async function copyLogLocation() {
+    if (copying) return;
+    copying = true;
+    copyResult = '';
+    try {
+      await navigator.clipboard.writeText(path);
+      showPath = false;
+      await tick();
+      logTrigger?.focus();
+    } catch {
+      copyResult = 'Lokasi log gagal disalin. Coba lagi atau salin lokasi secara manual.';
+    } finally {
+      copying = false;
     }
   }
   async function toggleFullScreen(e: KeyboardEvent) {
@@ -173,7 +190,9 @@
   {:else}<img src={logo} alt="" width="32" height="32" />{/if}
   <strong>{header}</strong>
   <span class="flex-space"></span>
-  {#if desktop}<Button kind="ghost" size="sm" onclick={logLocation}>Lokasi log</Button>{/if}
+  {#if desktop}<Button bind:ref={logTrigger} kind="ghost" size="sm" onclick={logLocation}>
+      Lokasi log
+    </Button>{/if}
   <Button
     kind="ghost"
     size="sm"
@@ -279,19 +298,10 @@
 >
   <div class="stack">
     <p class="path">{path}</p>
-    <Button
-      onclick={async () => {
-        try {
-          await navigator.clipboard.writeText(path);
-          copyResult = 'Lokasi disalin.';
-        } catch {
-          copyResult = 'Salin lokasi secara manual.';
-        }
-      }}
-    >
-      Salin lokasi
+    <Button disabled={copying} onclick={copyLogLocation}>
+      {copyResult ? 'Coba lagi' : 'Salin lokasi'}
     </Button>
-    <p role="status">{copyResult}</p>
+    {#if copyResult}<p role="alert">{copyResult}</p>{/if}
   </div>
 </Modal>
 

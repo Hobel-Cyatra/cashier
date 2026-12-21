@@ -13,6 +13,7 @@
       {
         "label": "main",
         "title": "Hobel Cyatra",
+        "maximized": true,
         "width": 1024,
         "height": 720,
         "minWidth": 560,

@@ -6,6 +6,8 @@ Hobel Cyatra is a Windows x64 desktop application for managing cash accounts and
 
 ## First run
 
+The desktop opens maximized. Use F11 to toggle full-screen mode.
+
 1. Create the system owner and enter the store information. If interrupted, the application resumes at the unfinished step. Sign in with the owner's username, mobile number or email. Login expires at the end of the local day.
 2. In **Kas → Akun Kas**, create a **Tunai** account with its opening balance. In **Kas → Pengaturan Kas Cepat**, set the sales drawer and any default accounts. Add fee ranges for each service you offer. Ranges exclude the lower endpoint and include the upper one.
 3. Open **Kas Cepat → Pengaturan Akun** and activate the accounts. Check the actual drawer amount when opening a session. A deferred discrepancy requires an authorized adjustment in **Kas → Transaksi Kas** before closing.
