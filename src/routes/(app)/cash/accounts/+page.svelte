@@ -120,35 +120,39 @@
     />
     <section class="panel stack">
       <h2>Daftar akun</h2>
-      <div class="table-scroll">
-        <table class="records">
-          <thead>
-            <tr>
-              <th>Akun</th><th>Jenis</th><th class="amount">Saldo dibukukan</th><th>Kas Cepat</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each data.accounts as account (account.id)}
+      {#if !data.accounts.length}
+        <p>Belum ada akun kas.</p>
+      {:else}
+        <div class="table-scroll">
+          <table class="records" aria-label="Daftar akun kas">
+            <thead>
               <tr>
-                <th scope="row">
-                  {#if can('cash.transaction.read')}<Button
-                      kind="ghost"
-                      size="small"
-                      onclick={() => show(account.name)}
-                    >
-                      {account.name}
-                    </Button>{:else}{account.name}{/if}
-                </th>
-                <td>{accountKinds[account.kind]}</td><td class="amount">
-                  {rp(account.balance)}
-                </td><td>
-                  {account.active ? 'Aktif' : 'Tidak aktif'}
-                </td>
+                <th>Akun</th><th>Jenis</th><th class="amount">Saldo dibukukan</th><th>Kas Cepat</th>
               </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {#each data.accounts as account (account.id)}
+                <tr>
+                  <th scope="row">
+                    {#if can('cash.transaction.read')}<Button
+                        kind="ghost"
+                        size="small"
+                        onclick={() => show(account.name)}
+                      >
+                        {account.name}
+                      </Button>{:else}{account.name}{/if}
+                  </th>
+                  <td>{accountKinds[account.kind]}</td><td class="amount">
+                    {rp(account.balance)}
+                  </td><td>
+                    {account.active ? 'Aktif' : 'Tidak aktif'}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
     </section>
   </div>
 </div>

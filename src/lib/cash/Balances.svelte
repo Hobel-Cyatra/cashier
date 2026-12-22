@@ -9,7 +9,7 @@
 </script>
 
 <div class="table-scroll">
-  <table class="records">
+  <table class="records" aria-label="Saldo per akun">
     <thead>
       <tr>
         <th>Akun</th><th>Saldo awal</th><th>Penyesuaian</th><th>Dana masuk</th><th>

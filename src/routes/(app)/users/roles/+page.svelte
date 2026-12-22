@@ -61,49 +61,53 @@
   {#if can('user.role.create') && can('user.permission.read')}<div>
       <Button icon={Add} onclick={() => edit()}>Tambah peran</Button>
     </div>{/if}
-  <div class="panel table-scroll">
-    <table class="records">
-      <thead><tr><th>Peran</th><th>Status</th><th>Tindakan</th></tr></thead>
-      <tbody>
-        {#each data.roles ?? [] as role (role.id)}
-          <tr>
-            <td>{role.name}</td><td>
-              {role.archived ? 'Diarsipkan' : role.builtin ? 'Bawaan sistem' : 'Aktif'}
-            </td>
-            <td>
-              <div class="row">
-                {#if can('user.permission.read')}<Button
-                    size="small"
-                    kind="ghost"
-                    onclick={() => edit(role, true)}
-                  >
-                    Lihat izin
-                  </Button>{/if}
-                {#if !role.builtin && !role.archived && role.manageable}
-                  {#if can('user.role.update') && can('user.permission.read')}<Button
+  {#if !(data.roles ?? []).length}
+    <p>Belum ada peran.</p>
+  {:else}
+    <div class="panel table-scroll">
+      <table class="records" aria-label="Daftar peran">
+        <thead><tr><th>Peran</th><th>Status</th><th>Tindakan</th></tr></thead>
+        <tbody>
+          {#each data.roles ?? [] as role (role.id)}
+            <tr>
+              <td>{role.name}</td><td>
+                {role.archived ? 'Diarsipkan' : role.builtin ? 'Bawaan sistem' : 'Aktif'}
+              </td>
+              <td>
+                <div class="row">
+                  {#if can('user.permission.read')}<Button
+                      size="small"
                       kind="ghost"
-                      icon={Edit}
-                      iconDescription={'Edit ' + role.name}
-                      portalTooltip
-                      onclick={() => edit(role)}
-                    />{/if}
-                  {#if can('user.role.archive')}
-                    <Form
-                      danger
-                      dirty={false}
-                      label="Arsipkan"
-                      confirm={'Arsipkan peran ' +
-                        role.name +
-                        '? Pengguna dengan peran ini tidak dapat masuk sampai perannya diganti.'}
-                      submit={() => admin.save({ action: 'archive', id: role.id })}
-                    />
+                      onclick={() => edit(role, true)}
+                    >
+                      Lihat izin
+                    </Button>{/if}
+                  {#if !role.builtin && !role.archived && role.manageable}
+                    {#if can('user.role.update') && can('user.permission.read')}<Button
+                        kind="ghost"
+                        icon={Edit}
+                        iconDescription={'Edit ' + role.name}
+                        portalTooltip
+                        onclick={() => edit(role)}
+                      />{/if}
+                    {#if can('user.role.archive')}
+                      <Form
+                        danger
+                        dirty={false}
+                        label="Arsipkan"
+                        confirm={'Arsipkan peran ' +
+                          role.name +
+                          '? Pengguna dengan peran ini tidak dapat masuk sampai perannya diganti.'}
+                        submit={() => admin.save({ action: 'archive', id: role.id })}
+                      />
+                    {/if}
                   {/if}
-                {/if}
-              </div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
+                </div>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
 {/if}

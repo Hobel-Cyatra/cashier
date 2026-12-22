@@ -77,57 +77,64 @@
   {#if can('user.account.create')}<div>
       <Button icon={Add} onclick={() => open()}>Tambah pengguna</Button>
     </div>{/if}
-  <div class="table-scroll panel">
-    <table class="records">
-      <thead>
-        <tr><th>Username</th><th>Nama</th><th>Status</th><th>Peran</th><th>Tindakan</th></tr>
-      </thead>
-      <tbody>
-        {#each data.accounts ?? [] as user (user.id)}
-          <tr>
-            {#if user.owner}<td colspan="5">{user.username}</td>
-            {:else}
-              <td>{user.username}</td><td>{user.name}</td><td>{states[user.state]}</td>
-              <td>
-                {user.roles
-                  .map((id) => {
-                    const role = data.roles?.find((r) => r.id === id);
-                    return role ? role.name + (role.archived ? ' (diarsipkan)' : '') : '—';
-                  })
-                  .join(', ')}
-              </td>
-              <td>
-                <div class="actions">
-                  {#if user.manageable && can('user.account.update')}<Button
-                      size="sm"
-                      kind="ghost"
-                      icon={Edit}
-                      iconDescription={'Edit ' + user.username}
-                      portalTooltip
-                      onclick={() => open(user)}
-                    />{/if}
-                  {#if can('user.account.status') && user.manageable}
-                    {const state = $derived(user.state === 'active' ? 'disabled' : 'active')}
-                    {const label = $derived(state === 'active' ? 'Aktifkan' : 'Nonaktifkan')}
-                    <Form
-                      dirty={false}
-                      {label}
-                      size="sm"
-                      icon={state === 'active' ? Renew : TrashCan}
-                      iconDescription={label + ' ' + user.username}
-                      danger={state === 'disabled'}
-                      confirm={label + ' akun ' + user.username + '?'}
-                      submit={() => admin.save({ action: 'status', id: user.id, state })}
-                    />
-                  {/if}
-                </div>
-              </td>
-            {/if}
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
+  {#if !(data.accounts ?? []).length}
+    <p>Belum ada pengguna.</p>
+  {:else}
+    <div class="table-scroll panel">
+      <table class="records" aria-label="Daftar pengguna">
+        <thead>
+          <tr><th>Username</th><th>Nama</th><th>Status</th><th>Peran</th><th>Tindakan</th></tr>
+        </thead>
+        <tbody>
+          {#each data.accounts ?? [] as user (user.id)}
+            <tr>
+              {#if user.owner}
+                <td>{user.username}</td><td>{user.name || 'Pemilik sistem'}</td><td>
+                  {user.state ? states[user.state] : 'Aktif'}
+                </td><td>Pemilik sistem</td><td></td>
+              {:else}
+                <td>{user.username}</td><td>{user.name}</td><td>{states[user.state]}</td>
+                <td>
+                  {user.roles
+                    .map((id) => {
+                      const role = data.roles?.find((r) => r.id === id);
+                      return role ? role.name + (role.archived ? ' (diarsipkan)' : '') : '—';
+                    })
+                    .join(', ')}
+                </td>
+                <td>
+                  <div class="actions">
+                    {#if user.manageable && can('user.account.update')}<Button
+                        size="sm"
+                        kind="ghost"
+                        icon={Edit}
+                        iconDescription={'Edit ' + user.username}
+                        portalTooltip
+                        onclick={() => open(user)}
+                      />{/if}
+                    {#if can('user.account.status') && user.manageable}
+                      {const state = $derived(user.state === 'active' ? 'disabled' : 'active')}
+                      {const label = $derived(state === 'active' ? 'Aktifkan' : 'Nonaktifkan')}
+                      <Form
+                        dirty={false}
+                        {label}
+                        size="sm"
+                        icon={state === 'active' ? Renew : TrashCan}
+                        iconDescription={label + ' ' + user.username}
+                        danger={state === 'disabled'}
+                        confirm={label + ' akun ' + user.username + '?'}
+                        submit={() => admin.save({ action: 'status', id: user.id, state })}
+                      />
+                    {/if}
+                  </div>
+                </td>
+              {/if}
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
 {/if}
 
 <style>

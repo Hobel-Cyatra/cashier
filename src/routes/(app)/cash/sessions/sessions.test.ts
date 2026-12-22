@@ -91,3 +91,43 @@ it('keeps same-day sessions separate and opens a filtered chart row by URL', asy
     '/cash/sessions/0194038a-b000-7001-a000-000000000006' + url.search,
   );
 });
+
+it('clears every filter at once', async () => {
+  url.search = '?start=2026-05-01&end=2026-05-12&status=draft';
+  await tick();
+  [...document.querySelectorAll('button')]
+    .find((b) => b.textContent?.trim() === 'Reset filter')!
+    .click();
+  expect(goto).toHaveBeenCalledWith('/cash/sessions', {
+    replace: true,
+    shallow: true,
+    state: {},
+  });
+});
+
+it('pages a long session history', async () => {
+  await unmount(page);
+  const sessions = Array.from({ length: 12 }, (_, index) => ({
+    ...active,
+    id: '0194038a-b000-7001-a000-' + String(index + 1).padStart(12, '0'),
+    status: 'posted' as const,
+    closed: `2026-05-${String(index + 1).padStart(2, '0')}T10:00:00`,
+    closing: '100',
+    closer: 'owner',
+  }));
+  page = mount(ContextFixture, {
+    target: document.body,
+    props: {
+      data: snapshot({ active: null, sessions }),
+      save,
+      component: Sessions,
+      pageProps: { counter: false },
+    },
+  });
+  await tick();
+  const table = () => document.querySelector('table[aria-label="Daftar sesi"]')!;
+  expect(table().querySelectorAll('tbody tr')).toHaveLength(10);
+  const nav = document.querySelector('nav[aria-label="Halaman sesi"]')!;
+  Array.from(nav.querySelectorAll('button')).at(-1)!.click();
+  await vi.waitFor(() => expect(table().querySelectorAll('tbody tr')).toHaveLength(2));
+});

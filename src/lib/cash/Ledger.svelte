@@ -1,6 +1,11 @@
 <script lang="ts">
   import Button from 'carbon-components-svelte/src/Button/Button.svelte';
+  import PaginationNav from 'carbon-components-svelte/src/PaginationNav/PaginationNav.svelte';
+  import Select from 'carbon-components-svelte/src/Select/Select.svelte';
+  import SelectItem from 'carbon-components-svelte/src/Select/SelectItem.svelte';
   import Add from 'carbon-icons-svelte/lib/Add.svelte';
+  import ArrowDown from 'carbon-icons-svelte/lib/ArrowDown.svelte';
+  import ArrowUp from 'carbon-icons-svelte/lib/ArrowUp.svelte';
   import { can, allowLeave } from '../app.svelte.js';
   import Form from '../ui/Form.svelte';
   import Field from '../ui/Field.svelte';
@@ -48,6 +53,9 @@
   let start = $state(localTime().slice(0, 8) + '01');
   let end = $state(localTime().slice(0, 10));
   let filter = $derived(initial ?? '');
+  let ascending = $state(false);
+  let pageNumber = $state(1);
+  let pageSize = $state(10);
   let day = $state('');
   let trigger: HTMLElement | null;
   const dateError = $derived(
@@ -62,8 +70,8 @@
   const points = $derived(
     filter && !dateError ? dailyBalances(data.transactions, filter, start, end) : [],
   );
-  const entries = $derived(
-    data.transactions.filter((e) => {
+  const entries = $derived.by(() => {
+    const filtered = data.transactions.filter((e) => {
       if (!filter) return true;
       const date = (e.posted ?? e.created).slice(0, 10);
       return (
@@ -71,8 +79,16 @@
         e.lines.some((l) => l.account === filter) &&
         (day ? e.posted?.slice(0, 10) === day : date >= start && date <= end)
       );
-    }),
-  );
+    });
+    return filtered.sort((a, b) => {
+      const order =
+        (a.posted ?? a.created).localeCompare(b.posted ?? b.created) || a.id.localeCompare(b.id);
+      return ascending ? order : -order;
+    });
+  });
+  const pageCount = $derived(Math.max(1, Math.ceil(entries.length / pageSize)));
+  const currentPage = $derived(Math.min(pageNumber, pageCount));
+  const rows = $derived(entries.slice((currentPage - 1) * pageSize, currentPage * pageSize));
   let creating = $state(false);
   let kind = $state('income');
   let account = $state('');
@@ -139,7 +155,20 @@
   function selectDay(label: string) {
     trigger = document.activeElement as HTMLElement;
     day = points.find((p) => p.label === label)?.key ?? '';
+    pageNumber = 1;
     void focusAfterUpdate('clear-day');
+  }
+  function sortByTime() {
+    ascending = !ascending;
+    pageNumber = 1;
+  }
+  function resetFilters() {
+    filter = initial ?? '';
+    start = localTime().slice(0, 8) + '01';
+    end = localTime().slice(0, 10);
+    day = '';
+    ascending = false;
+    pageNumber = 1;
   }
 </script>
 
@@ -265,13 +294,20 @@
     </Button>
   {/if}
 {/if}
+<div class="row">
+  <h3>Filter transaksi</h3>
+  <Button size="sm" kind="ghost" onclick={resetFilters}>Reset filter</Button>
+</div>
 <div class="fields">
   <Field
     name="filterAccount"
     label="Riwayat akun"
     type="select"
     bind:value={filter}
-    oninput={() => (day = '')}
+    oninput={() => {
+      day = '';
+      pageNumber = 1;
+    }}
     options={[{ value: '', label: 'Semua akun' }, ...options.slice(1)]}
   />
   {#if filter}
@@ -280,7 +316,10 @@
       label="Dari tanggal"
       type="date"
       bind:value={start}
-      oninput={() => (day = '')}
+      oninput={() => {
+        day = '';
+        pageNumber = 1;
+      }}
       error={start ? '' : 'Isi tanggal awal.'}
     />
     <Field
@@ -288,7 +327,10 @@
       label="Sampai tanggal"
       type="date"
       bind:value={end}
-      oninput={() => (day = '')}
+      oninput={() => {
+        day = '';
+        pageNumber = 1;
+      }}
       error={dateError}
     />
   {/if}
@@ -321,17 +363,55 @@
     </Button>{/if}
   {#if !entries.length}<p>Tidak ada data yang sesuai.</p>
   {:else}
+    <div class="row paging">
+      <!-- svelte-ignore event_directive_deprecated (Carbon dispatches select events) -->
+      <Select
+        id="ledger-page-size"
+        size="sm"
+        inline
+        labelText="Baris per halaman"
+        bind:selected={pageSize}
+        on:update={() => (pageNumber = 1)}
+      >
+        {#each [10, 25, 50, 100] as size (size)}
+          <SelectItem value={size} text={String(size)} />
+        {/each}
+      </Select>
+      <span class="muted" aria-live="polite">
+        {(currentPage - 1) * pageSize + 1}–
+        {Math.min(currentPage * pageSize, entries.length)} dari
+        {entries.length.toLocaleString('id-ID')} transaksi
+      </span>
+      <!-- svelte-ignore event_directive_deprecated (Carbon dispatches pagination events) -->
+      <PaginationNav
+        aria-label="Halaman transaksi"
+        page={currentPage}
+        total={pageCount}
+        shown={5}
+        forwardText="Halaman berikutnya"
+        backwardText="Halaman sebelumnya"
+        pageText={(p) => 'Halaman ' + p.toLocaleString('id-ID')}
+        pageRangeText={(_, total) => 'dari ' + total.toLocaleString('id-ID')}
+        pageSelectLabelText={() => 'Pilih nomor halaman'}
+        on:change={(event) => (pageNumber = event.detail.page)}
+      />
+    </div>
     <div class="table-scroll">
       <table class="records wide" aria-label="Daftar transaksi">
         <thead>
           <tr>
-            <th>Transaksi</th><th>Waktu</th><th>Akun dan perubahan</th><th>Keterangan</th><th>
-              Status
+            <th>Transaksi</th>
+            <th aria-sort={ascending ? 'ascending' : 'descending'}>
+              <button type="button" class="sort" onclick={sortByTime}>
+                Waktu
+                {#if ascending}<ArrowUp size={16} />{:else}<ArrowDown size={16} />{/if}
+              </button>
             </th>
+            <th>Akun dan perubahan</th><th>Keterangan</th><th>Status</th>
           </tr>
         </thead>
         <tbody>
-          {#each entries as entry (entry.id)}
+          {#each rows as entry (entry.id)}
             <tr>
               <th scope="row">
                 #{entry.id} · {entryKinds[entry.kind]}{entry.session
@@ -366,3 +446,28 @@
     </div>
   {/if}
 </section>
+
+<style>
+  .paging :global(.bx--form-item) {
+    flex: none;
+  }
+  .paging span {
+    margin-inline-end: auto;
+  }
+  .sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cds-spacing-02);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sort:focus-visible {
+    outline: 2px solid var(--cds-focus);
+    outline-offset: 2px;
+  }
+</style>

@@ -16,6 +16,7 @@
   const phrase = 'Saya memutuskan selesaikan nanti';
   const active = $derived(data.active);
   const drawer = $derived(data.accounts.find((a) => a.id === data.settings.sale));
+  const enabled = $derived(data.accounts.filter((a) => a.active));
   let actual = $state('');
   let confirmation = $state('');
   let closed = $state(false);
@@ -95,22 +96,26 @@
           Hubungi administrator sistem untuk mengaktifkan akun.
         </p>{/if}
     {:else}
-      <div class="table-scroll">
-        <table class="records">
-          <thead><tr><th>Akun aktif</th><th class="amount">Saldo awal</th></tr></thead>
-          <tbody>
-            {#each data.accounts.filter((a) => a.active) as account (account.id)}
-              <tr>
-                <th scope="row">{account.name}{account.id === drawer?.id ? ' · Laci' : ''}</th><td
-                  class="amount"
-                >
-                  {rp(account.balance)}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      {#if !enabled.length}
+        <p>Tidak ada akun aktif.</p>
+      {:else}
+        <div class="table-scroll">
+          <table class="records" aria-label="Akun aktif">
+            <thead><tr><th>Akun aktif</th><th class="amount">Saldo awal</th></tr></thead>
+            <tbody>
+              {#each enabled as account (account.id)}
+                <tr>
+                  <th scope="row">{account.name}{account.id === drawer?.id ? ' · Laci' : ''}</th><td
+                    class="amount"
+                  >
+                    {rp(account.balance)}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
       {#if can('counter.session.open') && drawer}
         <Form
           label="Buka sesi"

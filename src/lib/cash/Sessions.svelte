@@ -3,10 +3,13 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import Button from 'carbon-components-svelte/src/Button/Button.svelte';
+  import PaginationNav from 'carbon-components-svelte/src/PaginationNav/PaginationNav.svelte';
+  import Select from 'carbon-components-svelte/src/Select/Select.svelte';
+  import SelectItem from 'carbon-components-svelte/src/Select/SelectItem.svelte';
   import Chart from '../ui/Chart.svelte';
   import Field from '../ui/Field.svelte';
   import { units } from '../ui/money.js';
-  import { dateTime, focusAfterUpdate, rp, status, type Session } from './model.js';
+  import { dateTime, focusAfterUpdate, localTime, rp, status, type Session } from './model.js';
   import { revenue } from './reports.js';
   import { useCash } from './context.js';
 
@@ -17,16 +20,28 @@
   );
   const start = $derived(page.url.searchParams.get('start') ?? '');
   const end = $derived(page.url.searchParams.get('end') ?? '');
+  const today = localTime().slice(0, 10);
   const filter = $derived(page.url.searchParams.get('status') ?? '');
-  function changeFilter(key: string, value: string) {
-    const url = new URL(page.url.href);
-    if (value) url.searchParams.set(key, value);
-    else url.searchParams.delete(key);
+  let pageNumber = $state(1);
+  let pageSize = $state(10);
+  function navigate(url: URL) {
+    pageNumber = 1;
     void goto(resolve((url.pathname + url.search) as ''), {
       replace: true,
       shallow: true,
       state: page.state,
     });
+  }
+  function changeFilter(key: string, value: string) {
+    const url = new URL(page.url.href);
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    navigate(url);
+  }
+  function resetFilters() {
+    const url = new URL(page.url.href);
+    for (const key of ['start', 'end', 'status']) url.searchParams.delete(key);
+    navigate(url);
   }
   let table = $state(false);
   let series = $state('');
@@ -60,6 +75,12 @@
       ),
   );
   const label = (s: Session) => '#' + s.id + ' · ' + status[s.status];
+  const pageCount = $derived(Math.max(1, Math.ceil(sessions.length / pageSize)));
+  const currentPage = $derived(Math.min(pageNumber, pageCount));
+  // Only the rows of the current page reach the table.
+  const rows = $derived(
+    sessions.toReversed().slice((currentPage - 1) * pageSize, currentPage * pageSize),
+  );
   const comparison = $derived(
     sessions.flatMap((s) =>
       revenue(s).map((p) => ({ label: label(s), group: p.label, value: p.value })),
@@ -77,11 +98,16 @@
 
 <div class="stack">
   {#if !counter}
+    <div class="row">
+      <h3>Filter sesi</h3>
+      <Button size="sm" kind="ghost" onclick={resetFilters}>Reset filter</Button>
+    </div>
     <div class="fields">
       <Field
         name="start"
         label="Ditutup mulai"
         type="date"
+        max={today}
         value={start}
         oninput={(v) => changeFilter('start', v)}
       />
@@ -89,6 +115,7 @@
         name="end"
         label="Ditutup hingga"
         type="date"
+        max={today}
         value={end}
         oninput={(v) => changeFilter('end', v)}
         error={invalid}
@@ -122,6 +149,39 @@
     <h2>Daftar sesi</h2>
     {#if !sessions.length}<p>Tidak ada data yang sesuai.</p>
     {:else}
+      <div class="row paging">
+        <!-- svelte-ignore event_directive_deprecated (Carbon dispatches select events) -->
+        <Select
+          id="session-page-size"
+          size="sm"
+          inline
+          labelText="Baris per halaman"
+          bind:selected={pageSize}
+          on:update={() => (pageNumber = 1)}
+        >
+          {#each [10, 25, 50, 100] as size (size)}
+            <SelectItem value={size} text={String(size)} />
+          {/each}
+        </Select>
+        <span class="muted" aria-live="polite">
+          {(currentPage - 1) * pageSize + 1}–
+          {Math.min(currentPage * pageSize, sessions.length)} dari
+          {sessions.length.toLocaleString('id-ID')} sesi
+        </span>
+        <!-- svelte-ignore event_directive_deprecated (Carbon dispatches pagination events) -->
+        <PaginationNav
+          aria-label="Halaman sesi"
+          page={currentPage}
+          total={pageCount}
+          shown={5}
+          forwardText="Halaman berikutnya"
+          backwardText="Halaman sebelumnya"
+          pageText={(p) => 'Halaman ' + p.toLocaleString('id-ID')}
+          pageRangeText={(_, total) => 'dari ' + total.toLocaleString('id-ID')}
+          pageSelectLabelText={() => 'Pilih nomor halaman'}
+          on:change={(event) => (pageNumber = event.detail.page)}
+        />
+      </div>
       <div class="table-scroll">
         <table class="records wide" aria-label="Daftar sesi">
           <thead>
@@ -132,7 +192,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each sessions.toReversed() as s (s.id)}
+            {#each rows as s (s.id)}
               <tr>
                 <th scope="row">
                   <Button
@@ -163,3 +223,12 @@
     {/if}
   </div>
 </div>
+
+<style>
+  .paging :global(.bx--form-item) {
+    flex: none;
+  }
+  .paging span {
+    margin-inline-end: auto;
+  }
+</style>

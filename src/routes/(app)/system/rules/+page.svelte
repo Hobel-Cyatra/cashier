@@ -62,34 +62,44 @@
     </Form>
   </section>
 {/if}
-<div class="panel table-scroll">
-  <table class="records">
-    <thead>
-      <tr><th>Jenis transaksi</th><th>Validasi</th><th>Karakter minimal</th><th>Tindakan</th></tr>
-    </thead>
-    <tbody>
-      {#each data.rules ?? [] as rule (rule.kind)}
+{#if !(data.rules ?? []).length}
+  <p>Belum ada aturan keterangan.</p>
+{:else}
+  <div class="panel table-scroll">
+    <table class="records" aria-label="Aturan keterangan transaksi">
+      <thead>
         <tr>
-          <td>{ruleName(rule.kind)}</td><td>{rule.enabled ? 'Aktif' : 'Nonaktif'}</td><td>
-            {rule.minimum.toLocaleString('id-ID')}
-          </td>
-          <td>
-            {#if can('system.rule.update')}<Button
-                size="small"
-                kind="ghost"
-                icon={Edit}
-                iconDescription={'Edit ' + ruleName(rule.kind)}
-                portalTooltip
-                onclick={async () => {
-                  if (await allowLeave()) {
-                    draft = { ...rule };
-                    minimum = String(rule.minimum);
-                  }
-                }}
-              />{/if}
-          </td>
+          <th>Jenis transaksi</th><th>Validasi</th><th class="amount">Karakter minimal</th><th>
+            Tindakan
+          </th>
         </tr>
-      {/each}
-    </tbody>
-  </table>
-</div>
+      </thead>
+      <tbody>
+        {#each data.rules ?? [] as rule (rule.kind)}
+          <tr>
+            <td>{ruleName(rule.kind)}</td><td>{rule.enabled ? 'Aktif' : 'Nonaktif'}</td><td
+              class="amount"
+            >
+              {rule.minimum.toLocaleString('id-ID')}
+            </td>
+            <td>
+              {#if can('system.rule.update')}<Button
+                  size="small"
+                  kind="ghost"
+                  icon={Edit}
+                  iconDescription={'Edit ' + ruleName(rule.kind)}
+                  portalTooltip
+                  onclick={async () => {
+                    if (await allowLeave()) {
+                      draft = { ...rule };
+                      minimum = String(rule.minimum);
+                    }
+                  }}
+                />{/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/if}

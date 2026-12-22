@@ -190,7 +190,7 @@
                       )}
                     </p>
                     {#if payment.notes}<p>{payment.notes}</p>{/if}
-                    <table class="records">
+                    <table class="records" aria-label="Rincian transaksi">
                       <thead>
                         <tr>
                           <th>Komponen</th><th>Arus</th><th>Akun</th><th class="amount">Nominal</th>
