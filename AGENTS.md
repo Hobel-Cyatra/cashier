@@ -1,5 +1,7 @@
 # Working in Hobel Cyatra
 
+Never write development, to deep specification, in README.md. use README as README, not for ai agents. 
+
 Read this file and inspect relevant code and tests before editing. Keep changes focused, reuse established patterns and skip unrelated refactors, speculative features and unused layers. Update the README when workflows change.
 
 - Use npm and the committed npm and Cargo lockfiles. Add stable, compatible dependencies only when existing code or platform features cannot do the job.

@@ -1,18 +1,18 @@
 <script lang="ts">
-  import Wallet from 'carbon-icons-svelte/lib/Wallet.svelte';
-  import Lightning from 'carbon-icons-svelte/lib/Lightning.svelte';
-  import UserAvatar from 'carbon-icons-svelte/lib/UserAvatar.svelte';
-  import Settings from 'carbon-icons-svelte/lib/Settings.svelte';
-  import UserMultiple from 'carbon-icons-svelte/lib/UserMultiple.svelte';
   import Pin from 'carbon-icons-svelte/lib/Pin.svelte';
   import { resolve } from '$app/paths';
   import { app, action, call, hasModule, issue, titles } from '#lib/app.svelte.js';
+  import cashDrawer from '#lib/assets/icons/cash_drawer.svg';
+  import fastCashDrawer from '#lib/assets/icons/fast_cash_drawer.svg';
+  import me from '#lib/assets/icons/me.svg';
+  import settings from '#lib/assets/icons/settings.svg';
+  import accountGeneral from '#lib/assets/icons/account-general.svg';
   const modules = [
-    { key: 'cash', href: '/cash', icon: Wallet },
-    { key: 'counter', href: '', icon: Lightning },
-    { key: 'me', href: '/me', icon: UserAvatar },
-    { key: 'system', href: '/system', icon: Settings },
-    { key: 'user', href: '/users', icon: UserMultiple },
+    { key: 'cash', href: '/cash', icon: cashDrawer },
+    { key: 'counter', href: '', icon: fastCashDrawer },
+    { key: 'me', href: '/me', icon: me },
+    { key: 'system', href: '/system', icon: settings },
+    { key: 'user', href: '/users', icon: accountGeneral },
   ];
   const pins = $derived(app.user?.pins.filter(hasModule) ?? []);
   const available = $derived(
@@ -66,16 +66,15 @@
   </div>
   <div class="modules">
     {#each available as item (item.key)}
-      {const Icon = $derived(item.icon)}
       {const pinned = $derived(pins.includes(item.key))}
       <div class="tile">
         {#if item.key === 'counter'}
           <button class="tile-main" onclick={openCounter}>
-            <Icon size={48} /><span>{titles[item.key]}</span>
+            <img src={item.icon} alt="" width="52" height="52" /><span>{titles[item.key]}</span>
           </button>
         {:else}
           <a class="tile-main" href={resolve(item.href as '')}>
-            <Icon size={48} /><span>{titles[item.key]}</span>
+            <img src={item.icon} alt="" width="52" height="52" /><span>{titles[item.key]}</span>
           </a>
         {/if}
         <button
