@@ -125,12 +125,12 @@
       <Button size="sm" kind="ghost" disabled={index <= 0} onclick={() => index--}>
         Sebelumnya
       </Button>
-      <span aria-live="polite">
-        {point.label} · {point.group} · {money ? 'Rp' : ''}{displayValue(point.value, money)}
-      </span>
       <Button size="sm" kind="ghost" disabled={index >= rows.length - 1} onclick={() => index++}>
         Berikutnya
       </Button>
+      <span aria-live="polite">
+        {point.label} · {point.group} · {money ? 'Rp' : ''}{displayValue(point.value, money)}
+      </span>
       {#if onselect}
         <Button
           id={id + '-detail'}
@@ -143,17 +143,21 @@
       {/if}
     </div>
     {#if table}
-      <div class="data">
-        <table aria-label={title}>
+      <div class="table-scroll data">
+        <table class="records" aria-label={title}>
           <thead>
             <tr>
-              <th>{axis}</th><th>Seri</th><th>{unit}</th>{#if onselect}<th>Tindakan</th>{/if}
+              <th>{axis}</th><th>Seri</th><th class="amount">{unit}</th>{#if onselect}<th>
+                  Tindakan
+                </th>{/if}
             </tr>
           </thead>
           <tbody>
             {#each rows as row, i (row)}
               <tr>
-                <td>{row.label}</td><td>{row.group}</td><td>{displayValue(row.value, money)}</td>
+                <td>{row.label}</td><td>{row.group}</td><td class="amount">
+                  {displayValue(row.value, money)}
+                </td>
                 {#if onselect}
                   <td>
                     <Button
@@ -177,19 +181,16 @@
 </section>
 
 <style>
-  section {
+  span {
     min-width: 0;
-  }
-  h3 {
-    margin-inline-end: auto;
+    flex: 1 1 12rem;
   }
   .data {
-    overflow: auto;
     max-height: 24rem;
   }
-  td:nth-child(3),
-  th:nth-child(3) {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 </style>

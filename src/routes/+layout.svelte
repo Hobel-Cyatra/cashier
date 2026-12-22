@@ -273,16 +273,18 @@
       }
     }}
   >
-    <ModalHeader title="Apakah Anda yakin ingin keluar?" iconDescription="Tutup" />
+    <ModalHeader title="Buang perubahan yang belum disimpan?" iconDescription="Tutup" />
     <ModalBody>
-      <p>Perubahan yang belum disimpan akan hilang.</p>
-      <Checkbox bind:checked labelText="Saya yakin ingin keluar." />
+      <div class="stack">
+        <p>Perubahan akan hilang jika Anda melanjutkan.</p>
+        <Checkbox noMargin bind:checked labelText="Saya yakin ingin membuang perubahan." />
+      </div>
     </ModalBody>
     <ModalFooter
       danger
       primaryButtonDisabled={!checked}
-      primaryButtonText="Keluar"
-      secondaryButtonText="Batal"
+      primaryButtonText="Buang perubahan"
+      secondaryButtonText="Kembali"
     />
   </ComposedModal>
 {/if}

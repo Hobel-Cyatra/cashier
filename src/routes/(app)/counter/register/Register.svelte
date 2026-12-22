@@ -45,8 +45,11 @@
 
 {#if active}
   <div class="row">
-    <h2>Sesi berjalan #{active.id}</h2>
-    <span class="muted">{dateTime(active.opened)} · {active.cashier}</span>
+    <div class="session">
+      <h2>Sesi berjalan</h2>
+      <p class="muted">{dateTime(active.opened)} · {active.cashier}</p>
+      <p class="eyebrow">#{active.id}</p>
+    </div>
     {#if can('counter.session.read') && can('counter.session.close') && !payment && !review}
       <Button
         kind="tertiary"
@@ -84,18 +87,20 @@
         submit={() => save({ action: 'close', session: active!.id, closing: canonical(closing) })}
       >
         <Field name="closing" label="Nominal aktual di laci" type="money" bind:value={closing} />
+        {#snippet actions()}
+          <Button
+            kind="ghost"
+            onclick={async () => {
+              if (await allowLeave()) {
+                review = false;
+                closing = '';
+              }
+            }}
+          >
+            Kembali
+          </Button>
+        {/snippet}
       </Form>
-      <Button
-        kind="ghost"
-        onclick={async () => {
-          if (await allowLeave()) {
-            review = false;
-            closing = '';
-          }
-        }}
-      >
-        Kembali
-      </Button>
     </section>
   {:else}
     {#if canRecord()}
@@ -141,9 +146,13 @@
 {/if}
 
 <style>
+  .session {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
   .choices {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: var(--cds-spacing-03);
   }
 </style>

@@ -122,13 +122,13 @@
     <h2>Daftar sesi</h2>
     {#if !sessions.length}<p>Tidak ada data yang sesuai.</p>
     {:else}
-      <div style="overflow:auto">
-        <table>
+      <div class="table-scroll">
+        <table class="records wide" aria-label="Daftar sesi">
           <thead>
             <tr>
-              <th>Sesi</th><th>Dibuka</th><th>Ditutup</th><th>Kasir</th><th>Dana masuk</th><th>
-                Dana keluar
-              </th><th>Status</th>
+              <th>Sesi</th><th>Dibuka</th><th>Ditutup</th><th>Kasir</th><th class="amount">
+                Dana masuk
+              </th><th class="amount"> Dana keluar </th><th>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -150,7 +150,9 @@
                 <td>{dateTime(s.opened)}</td><td>{s.closed ? dateTime(s.closed) : '—'}</td><td>
                   {s.cashier}
                 </td>
-                <td>{rp(sum(s, 'incoming'))}</td><td>{rp(sum(s, 'outgoing'))}</td><td>
+                <td class="amount">{rp(sum(s, 'incoming'))}</td><td class="amount">
+                  {rp(sum(s, 'outgoing'))}
+                </td><td>
                   {status[s.status]}
                 </td>
               </tr>

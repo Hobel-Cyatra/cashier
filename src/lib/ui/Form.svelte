@@ -23,6 +23,7 @@
   };
   let {
     children,
+    actions,
     errors = {},
     submit,
     label = 'Simpan',
@@ -36,6 +37,7 @@
     size,
   }: Action & {
     children?: Snippet;
+    actions?: Snippet;
     errors?: Record<string, string>;
     dirty?: boolean;
     danger?: boolean;
@@ -166,6 +168,7 @@
           {busy && secondary ? 'Memproses…' : alternate.label}
         </Button>
       {/if}
+      {@render actions?.()}
     </div>
   </fieldset>
 </form>

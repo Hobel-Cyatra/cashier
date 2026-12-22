@@ -8,8 +8,8 @@
   }: { accounts: Account[]; session: Session; closing?: boolean } = $props();
 </script>
 
-<div class="balances">
-  <table>
+<div class="table-scroll">
+  <table class="records">
     <thead>
       <tr>
         <th>Akun</th><th>Saldo awal</th><th>Penyesuaian</th><th>Dana masuk</th><th>
@@ -40,11 +40,12 @@
 </div>
 
 <style>
-  .balances {
-    overflow: auto;
+  th:first-child {
+    min-width: 9rem;
   }
+  th:not(:first-child),
   td {
+    text-align: right;
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
   }
 </style>

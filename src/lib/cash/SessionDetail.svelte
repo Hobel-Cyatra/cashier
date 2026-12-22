@@ -142,13 +142,13 @@
   {/if}
   {#if !rows.length}<p>Tidak ada data yang sesuai.</p>
   {:else}
-    <div style="overflow:auto">
-      <table>
+    <div class="table-scroll">
+      <table class="records wide" aria-label="Daftar transaksi sesi">
         <thead>
           <tr>
-            <th>Transaksi</th><th>Waktu</th><th>Jenis</th><th>Kasir</th><th>
+            <th>Transaksi</th><th>Waktu</th><th>Jenis</th><th>Kasir</th><th class="amount">
               Nominal
-            </th>{#if filter?.type === 'source'}<th>
+            </th>{#if filter?.type === 'source'}<th class="amount">
                 Pendapatan
               </th>{:else if filter?.type === 'account'}<th>Komponen</th>{/if}
           </tr>
@@ -168,8 +168,8 @@
               </th>
               <td>{dateTime(payment.created)}</td><td>{payments[payment.kind]}</td><td>
                 {payment.cashier}
-              </td><td>{rp(payment.total)}</td>
-              {#if filter?.type === 'source'}<td>{rp(contribution(payment))}</td>
+              </td><td class="amount">{rp(payment.total)}</td>
+              {#if filter?.type === 'source'}<td class="amount">{rp(contribution(payment))}</td>
               {:else if filter?.type === 'account'}
                 <td>
                   {#each lines(payment) as line (line)}<p>
@@ -190,16 +190,20 @@
                       )}
                     </p>
                     {#if payment.notes}<p>{payment.notes}</p>{/if}
-                    <table>
+                    <table class="records">
                       <thead>
-                        <tr><th>Komponen</th><th>Arus</th><th>Akun</th><th>Nominal</th></tr>
+                        <tr>
+                          <th>Komponen</th><th>Arus</th><th>Akun</th><th class="amount">Nominal</th>
+                        </tr>
                       </thead>
                       <tbody>
                         {#each payment.lines as line (line)}
                           <tr>
                             <td>{components[line.component]}</td><td>
                               {directions[line.direction]}
-                            </td><td>{name(line.account)}</td><td>{rp(line.amount)}</td>
+                            </td><td>{name(line.account)}</td><td class="amount">
+                              {rp(line.amount)}
+                            </td>
                           </tr>
                         {/each}
                       </tbody>

@@ -40,6 +40,31 @@ async function edit(
   expect(input.value).toBe(value);
 }
 
+it('exposes the complete selected label even when the closed select has little room', async () => {
+  const label = 'Rekening ' + 'A'.repeat(120) + ' · Bank';
+  field = mount(Field, {
+    target: document.body,
+    props: {
+      name: 'account',
+      label: 'Akun',
+      type: 'select',
+      value: 'bank',
+      options: [
+        { value: 'bank', label },
+        { value: 'cash', label: 'Laci' },
+      ],
+    },
+  });
+  await tick();
+  const select = document.querySelector('select')!;
+  expect(select.title).toBe(label);
+  expect(select.selectedOptions[0]?.textContent).toBe(label);
+  select.value = 'cash';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await tick();
+  expect(select.title).toBe('Laci');
+});
+
 it('groups digits immediately and retains the caret on middle insertion and deletion', async () => {
   const input = await amount();
   expect(document.activeElement).toBe(input);

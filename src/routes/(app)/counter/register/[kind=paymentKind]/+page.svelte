@@ -1,6 +1,5 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import Button from 'carbon-components-svelte/src/Button/Button.svelte';
   import { can } from '#lib/app.svelte.js';
   import { canRecord } from '#lib/cash/menus.js';
   import { useCash } from '#lib/cash/context.js';
@@ -18,5 +17,4 @@
   {#key kind + digit}
     <Payment data={cash.data} session={cash.data.active!} {kind} {digit} save={cash.save} />
   {/key}
-  <Button kind="ghost" href="/counter/register">Batal · Esc</Button>
 {/if}

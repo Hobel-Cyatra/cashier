@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { can } from '#lib/app.svelte.js';
+  import Button from 'carbon-components-svelte/src/Button/Button.svelte';
   import Form from '#lib/ui/Form.svelte';
   import Field from '#lib/ui/Field.svelte';
   import { units, parseMoney } from '#lib/ui/money.js';
@@ -145,7 +146,7 @@
 <section class="panel stack">
   <h2>{payments[kind]}</h2>
   <Form {errors} {submit} confirm={'Simpan transaksi ini? ' + summary + '.'}>
-    <div class="fields">
+    <div class="fields pairs">
       <Field name="amount" label={amountLabel} type="money" bind:value={amount} autofocus />
       <Field
         name="receiver"
@@ -166,7 +167,9 @@
           bind:value={source}
         />
       {/if}
-      {#if service}
+    </div>
+    {#if service}
+      <div class="fields pairs">
         <Field
           name="fee"
           label="Biaya jasa toko"
@@ -181,8 +184,10 @@
           options={choices(accounts)}
           bind:value={feeAccount}
         />
-      {/if}
-      {#if platform}
+      </div>
+    {/if}
+    {#if platform}
+      <div class="fields pairs">
         <Field name="platformFee" label="Biaya platform" type="money" bind:value={platformFee} />
         <Field
           name="platformSource"
@@ -191,9 +196,9 @@
           options={choices(accounts)}
           bind:value={platformSource}
         />
-      {/if}
-      {#if custom}<Field name="notes" label="Catatan (opsional)" bind:value={notes} />{/if}
-    </div>
+      </div>
+    {/if}
+    {#if custom}<Field name="notes" label="Catatan (opsional)" bind:value={notes} />{/if}
     {#if service}
       <div aria-live="polite">
         <p class="muted">Total pembayaran pelanggan</p>
@@ -202,5 +207,8 @@
         </strong>
       </div>
     {/if}
+    {#snippet actions()}
+      <Button kind="ghost" href="/counter/register">Batal · Esc</Button>
+    {/snippet}
   </Form>
 </section>

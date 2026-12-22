@@ -1,0 +1,33 @@
+export const entities: Record<string, string> = {
+  account: 'Akun',
+  transaction: 'Transaksi',
+  rule: 'Aturan keterangan',
+  session: 'Sesi',
+  role: 'Peran',
+  password: 'Password',
+  profile: 'Profil',
+  login: 'Login',
+  store: 'Toko',
+  setting: 'Pengaturan',
+  activity: 'Aktivitas',
+  tariff: 'Tarif',
+  payment: 'Pembayaran',
+  error: 'Kesalahan sistem',
+};
+
+export const operations: Record<string, string> = {
+  update: 'Edit',
+  create: 'Tambah',
+  activate: 'Aktifkan',
+  post: 'Bukukan',
+  open: 'Buka',
+  close: 'Tutup',
+  adjust: 'Sesuaikan',
+  status: 'Ubah status',
+  reset: 'Reset',
+  archive: 'Arsipkan',
+  delete: 'Hapus',
+  custom: 'Kustom',
+  fee: 'Ubah biaya jasa',
+  record: 'Catat insiden',
+};

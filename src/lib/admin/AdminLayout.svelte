@@ -9,7 +9,9 @@
   import AdminSection from './AdminSection.svelte';
   let { menu, children }: { menu: MenuItem[]; children: Snippet } = $props();
   const items = $derived(permitted(menu));
-  const item = $derived(items.find((i) => i.href === page.url.pathname));
+  const item = $derived(
+    items.find((i) => page.url.pathname === i.href || page.url.pathname.startsWith(i.href + '/')),
+  );
   const access = $derived(JSON.stringify([app.ticket, app.user?.owner, app.user?.permissions]));
   $effect(() => {
     if (app.stage === 'home' && !item && menu.some((i) => i.href === page.url.pathname))

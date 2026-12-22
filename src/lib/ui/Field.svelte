@@ -24,6 +24,7 @@
     disabled = false,
     readonly = false,
     placeholder = '',
+    max,
     oninput,
     autofocus = false,
   }: {
@@ -37,6 +38,7 @@
     disabled?: boolean;
     readonly?: boolean;
     placeholder?: string;
+    max?: string;
     oninput?: (value: string) => void;
     autofocus?: boolean;
   } = $props();
@@ -73,6 +75,7 @@
 </script>
 
 <div
+  class="field"
   bind:this={element}
   onpaste={() => {
     pasting = true;
@@ -91,7 +94,12 @@
   onfocusout={normalize}
 >
   {#if type === 'select'}
-    <Select {...attributes} selected={value} readonlyText="Hanya baca">
+    <Select
+      {...attributes}
+      selected={value}
+      title={options.find((option) => option.value === value)?.label}
+      readonlyText="Hanya baca"
+    >
       {#each options as option (option.value)}
         <SelectItem value={option.value} text={option.label} />
       {/each}
@@ -103,6 +111,7 @@
       {...attributes}
       {value}
       {placeholder}
+      {max}
       type={type === 'money' ? 'text' : type}
       inputmode={type === 'money' ? 'decimal' : undefined}
       onkeydown={(event) => {
@@ -115,3 +124,14 @@
     />
   {/if}
 </div>
+
+<style>
+  .field,
+  .field :global(:is(input, select, textarea)) {
+    min-width: 0;
+    width: 100%;
+  }
+  .field :global(select) {
+    text-overflow: ellipsis;
+  }
+</style>

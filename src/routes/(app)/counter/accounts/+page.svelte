@@ -20,17 +20,30 @@
       confirm="Simpan pilihan akun untuk sesi berikutnya?"
       submit={() => save({ action: 'activate', accounts: selection })}
     >
-      {#each data.accounts as account (account.id)}
-        <Checkbox
-          value={account.id}
-          labelText={account.name + ' · ' + accountKinds[account.kind]}
-          bind:group={selection}
-        />
-      {/each}
+      <div class="fields accounts">
+        {#each data.accounts as account (account.id)}
+          <Checkbox
+            noMargin
+            value={account.id}
+            labelText={account.name + ' · ' + accountKinds[account.kind]}
+            bind:group={selection}
+          />
+        {/each}
+      </div>
     </Form>
   {:else}
-    {#each data.accounts as account (account.id)}
-      <p>{account.name} · {account.active ? 'Aktif' : 'Tidak aktif'}</p>
-    {/each}
+    <div class="fields">
+      {#each data.accounts as account (account.id)}
+        <p>{account.name} · {account.active ? 'Aktif' : 'Tidak aktif'}</p>
+      {/each}
+    </div>
   {/if}
 </section>
+
+<style>
+  .accounts {
+    max-height: 50vh;
+    overflow: auto;
+    padding: var(--cds-spacing-02);
+  }
+</style>

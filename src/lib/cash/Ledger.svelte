@@ -188,7 +188,7 @@
             }
           : undefined}
       >
-        <div class="fields">
+        <div class="fields pairs">
           <Field
             name="kind"
             label="Jenis transaksi"
@@ -241,15 +241,17 @@
         </div>
         <Field name="description" label="Keterangan" type="textarea" bind:value={description} />
         {#if blocked}<p class="error" role="status">{restriction}</p>{/if}
+        {#snippet actions()}
+          <Button
+            kind="ghost"
+            onclick={async () => {
+              if (await allowLeave()) reset();
+            }}
+          >
+            Batal
+          </Button>
+        {/snippet}
       </Form>
-      <Button
-        kind="ghost"
-        onclick={async () => {
-          if (await allowLeave()) reset();
-        }}
-      >
-        Batal
-      </Button>
     </section>
   {:else}
     <Button
@@ -319,8 +321,8 @@
     </Button>{/if}
   {#if !entries.length}<p>Tidak ada data yang sesuai.</p>
   {:else}
-    <div style="overflow:auto">
-      <table>
+    <div class="table-scroll">
+      <table class="records wide" aria-label="Daftar transaksi">
         <thead>
           <tr>
             <th>Transaksi</th><th>Waktu</th><th>Akun dan perubahan</th><th>Keterangan</th><th>
@@ -342,7 +344,7 @@
                     {name(line.account)} · {rp(line.amount)}
                   </div>{/each}
               </td>
-              <td>{entry.description}</td>
+              <td class="description">{entry.description}</td>
               <td>
                 {entry.status === 'posted' ? 'Dibukukan' : 'Draf'}
                 {#if entry.status === 'draft' && entry.kind !== 'session' && can('cash.transaction.post')}

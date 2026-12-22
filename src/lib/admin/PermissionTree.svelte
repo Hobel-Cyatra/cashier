@@ -56,6 +56,7 @@
 </script>
 
 {#if editing}
+  <!-- svelte-ignore event_directive_deprecated (Carbon dispatches a component check event.) -->
   <TreeView
     labelText="Izin"
     {nodes}
@@ -106,20 +107,21 @@
   }
   .permission {
     display: grid;
-    gap: 0.5rem;
-    grid-template-columns: 1fr 2fr minmax(12rem, 1fr);
+    gap: var(--cds-spacing-04);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(12rem, 1fr);
     align-items: center;
     font-size: 0.875rem;
     line-height: 1.5;
     border-top: 1px solid var(--cds-border-subtle-01);
-    padding: 0.5rem 0;
+    padding: var(--cds-spacing-04) 0;
   }
   code {
     overflow-wrap: anywhere;
   }
   @media (max-width: 960px) {
     .permission {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--cds-spacing-02);
     }
   }
 </style>

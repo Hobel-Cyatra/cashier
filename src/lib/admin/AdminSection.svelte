@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack, onDestroy, type Snippet } from 'svelte';
   import Button from 'carbon-components-svelte/src/Button/Button.svelte';
+  import CopyButton from 'carbon-components-svelte/src/CopyButton/CopyButton.svelte';
   import Modal from 'carbon-components-svelte/src/Modal/Modal.svelte';
   import Copy from 'carbon-icons-svelte/lib/Copy.svelte';
   import Renew from 'carbon-icons-svelte/lib/Renew.svelte';
@@ -68,7 +69,20 @@
 
 <section class="body stack">
   <div class="row">
-    <h1 tabindex="-1" id="admin-title">{item.label}</h1>
+    <div class="heading">
+      <h1 tabindex="-1" id="admin-title">{item.label}</h1>
+      {#if item.section === 'activity'}
+        <CopyButton
+          kind="ghost"
+          size="sm"
+          iconDescription="Salin lokasi log kritis"
+          portalTooltip
+          copy={async () => navigator.clipboard.writeText(await call<string>('log_path'))}
+          feedback="Lokasi log disalin."
+          errorFeedback="Lokasi log gagal disalin."
+        />
+      {/if}
+    </div>
     {#if item.section}<Button kind="ghost" icon={Renew} disabled={busy} onclick={reload}>
         Perbarui
       </Button>{/if}
@@ -100,6 +114,12 @@
 {/if}
 
 <style>
+  .heading {
+    display: flex;
+    flex: 1 1 14rem;
+    align-items: center;
+    gap: var(--cds-spacing-03);
+  }
   code {
     font-size: 1.35rem;
     user-select: all;

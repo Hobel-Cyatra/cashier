@@ -78,7 +78,7 @@ With Python 3 and the Codex system skill installer available, run `npm run setup
 
 ## Troubleshooting
 
-Open **Pengaturan Sistem → Log aktivitas → Lokasi log kritis** to view and copy the critical-log path. Successful copying closes the dialog and returns focus to the button. If copying fails, the dialog preserves the path and offers **Coba lagi**.
+In **Pengaturan Sistem → Log Aktivitas**, select the copy icon beside the page title to copy the critical-log path. The path stays hidden. If copying fails, select the icon again to retry.
 
 - If port 1420 is busy, stop the previous dev server before restarting Tauri.
 - If SQLite linking fails with MinGW symbols, check `rustup show` for the MSVC host. The repository's `.cargo/config.toml` lets MSVC discovery take precedence over a generic `CC=gcc`.

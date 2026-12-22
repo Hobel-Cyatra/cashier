@@ -131,12 +131,6 @@
 {/if}
 
 <style>
-  .actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.25rem;
-  }
   .end {
     margin-inline-start: auto;
   }

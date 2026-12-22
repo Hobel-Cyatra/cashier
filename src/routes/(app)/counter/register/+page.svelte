@@ -95,18 +95,22 @@
           Hubungi administrator sistem untuk mengaktifkan akun.
         </p>{/if}
     {:else}
-      <table>
-        <thead><tr><th>Akun aktif</th><th>Saldo awal</th></tr></thead>
-        <tbody>
-          {#each data.accounts.filter((a) => a.active) as account (account.id)}
-            <tr>
-              <th scope="row">{account.name}{account.id === drawer?.id ? ' · Laci' : ''}</th><td>
-                {rp(account.balance)}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="records">
+          <thead><tr><th>Akun aktif</th><th class="amount">Saldo awal</th></tr></thead>
+          <tbody>
+            {#each data.accounts.filter((a) => a.active) as account (account.id)}
+              <tr>
+                <th scope="row">{account.name}{account.id === drawer?.id ? ' · Laci' : ''}</th><td
+                  class="amount"
+                >
+                  {rp(account.balance)}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
       {#if can('counter.session.open') && drawer}
         <Form
           label="Buka sesi"

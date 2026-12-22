@@ -42,6 +42,10 @@
     padding: clamp(1rem, 3.5vw, 2.5rem);
     border-top: 4px solid var(--cds-interactive);
   }
+  .row > div {
+    flex: 1;
+    min-width: 0;
+  }
   .steps {
     display: flex;
     gap: 0.5rem;

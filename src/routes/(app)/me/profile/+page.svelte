@@ -65,11 +65,7 @@
 {/if}
 
 <style>
-  .row {
-    justify-content: space-between;
-  }
   dd {
-    overflow-wrap: anywhere;
     line-height: 1.6;
   }
 </style>

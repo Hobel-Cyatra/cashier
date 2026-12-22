@@ -1,8 +1,5 @@
 <script lang="ts">
   import { isTauri } from '@tauri-apps/api/core';
-  import Grid from 'carbon-components-svelte/src/Grid/Grid.svelte';
-  import Row from 'carbon-components-svelte/src/Grid/Row.svelte';
-  import Column from 'carbon-components-svelte/src/Grid/Column.svelte';
   import TileGroup from 'carbon-components-svelte/src/Tile/TileGroup.svelte';
   import RadioTile from 'carbon-components-svelte/src/Tile/RadioTile.svelte';
   import InlineNotification from 'carbon-components-svelte/src/Notification/InlineNotification.svelte';
@@ -22,53 +19,49 @@
   <title>Tampilan | Hobel Cyatra</title>
 </svelte:head>
 
-<Grid>
-  <Row>
-    <Column lg={12} xlg={10}>
-      <p class="bx--type-body-02">
-        {isTauri()
-          ? 'Pilih tema aplikasi. Perubahan tersimpan otomatis untuk pengguna Anda.'
-          : 'Pilih tema aplikasi.'}
-      </p>
-      <TileGroup
-        name="theme"
-        legendText="Tema aplikasi"
-        bind:selected={
-          () => settings.theme, (value: ThemePreference | undefined) => value && selectTheme(value)
-        }
-        disabled={!settings.ready || settings.saving}
-      >
-        <div class="themes">
-          {#each themes as theme (theme.value)}
-            <RadioTile value={theme.value} iconDescription="Dipilih">
-              <span class="choice bx--type-heading-02">
-                <theme.icon size={32} aria-hidden="true" />
-                {theme.label}
-              </span>
-            </RadioTile>
-          {/each}
-        </div>
-      </TileGroup>
-      {#if settings.error}
-        <InlineNotification
-          kind="error"
-          title={settings.error}
-          statusIconDescription="Kesalahan"
-          hideCloseButton
-        />
-      {/if}
-    </Column>
-  </Row>
-</Grid>
+<div class="stack">
+  <p class="bx--type-body-02">
+    {isTauri()
+      ? 'Pilih tema aplikasi. Perubahan tersimpan otomatis untuk pengguna Anda.'
+      : 'Pilih tema aplikasi.'}
+  </p>
+  <TileGroup
+    name="theme"
+    legendText="Tema aplikasi"
+    bind:selected={
+      () => settings.theme, (value: ThemePreference | undefined) => value && selectTheme(value)
+    }
+    disabled={!settings.ready || settings.saving}
+  >
+    <div class="themes">
+      {#each themes as theme (theme.value)}
+        <RadioTile value={theme.value} iconDescription="Dipilih">
+          <span class="choice bx--type-heading-02">
+            <theme.icon size={32} aria-hidden="true" />
+            {theme.label}
+          </span>
+        </RadioTile>
+      {/each}
+    </div>
+  </TileGroup>
+  {#if settings.error}
+    <InlineNotification
+      kind="error"
+      title={settings.error}
+      statusIconDescription="Kesalahan"
+      hideCloseButton
+    />
+  {/if}
+</div>
 
 <style>
   p {
     color: var(--cds-text-secondary);
-    margin-block-end: var(--cds-spacing-08);
   }
 
   .themes {
     display: grid;
+    max-width: 48rem;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: var(--cds-spacing-05);
   }

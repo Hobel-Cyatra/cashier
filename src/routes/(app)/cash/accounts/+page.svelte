@@ -76,7 +76,7 @@
               rp(parseMoney(amount) ?? 0n) +
               '?'}
           >
-            <div class="fields">
+            <div class="fields pairs">
               <Field name="name" label="Nama akun" bind:value={name} autofocus />
               <Field
                 name="kind"
@@ -88,18 +88,20 @@
               <Field name="amount" label="Saldo awal" type="money" bind:value={amount} />
               <Field name="description" label="Keterangan saldo awal" bind:value={description} />
             </div>
+            {#snippet actions()}
+              <Button
+                kind="ghost"
+                onclick={async () => {
+                  if (await allowLeave()) {
+                    creating = false;
+                    name = amount = description = '';
+                  }
+                }}
+              >
+                Batal
+              </Button>
+            {/snippet}
           </Form>
-          <Button
-            kind="ghost"
-            onclick={async () => {
-              if (await allowLeave()) {
-                creating = false;
-                name = amount = description = '';
-              }
-            }}
-          >
-            Batal
-          </Button>
         </section>
       {:else}
         <Button icon={Add} onclick={() => (creating = true)}>Tambah akun</Button>
@@ -118,29 +120,35 @@
     />
     <section class="panel stack">
       <h2>Daftar akun</h2>
-      <table>
-        <thead>
-          <tr><th>Akun</th><th>Jenis</th><th>Saldo dibukukan</th><th>Kas Cepat</th></tr>
-        </thead>
-        <tbody>
-          {#each data.accounts as account (account.id)}
+      <div class="table-scroll">
+        <table class="records">
+          <thead>
             <tr>
-              <th scope="row">
-                {#if can('cash.transaction.read')}<Button
-                    kind="ghost"
-                    size="small"
-                    onclick={() => show(account.name)}
-                  >
-                    {account.name}
-                  </Button>{:else}{account.name}{/if}
-              </th>
-              <td>{accountKinds[account.kind]}</td><td>{rp(account.balance)}</td><td>
-                {account.active ? 'Aktif' : 'Tidak aktif'}
-              </td>
+              <th>Akun</th><th>Jenis</th><th class="amount">Saldo dibukukan</th><th>Kas Cepat</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each data.accounts as account (account.id)}
+              <tr>
+                <th scope="row">
+                  {#if can('cash.transaction.read')}<Button
+                      kind="ghost"
+                      size="small"
+                      onclick={() => show(account.name)}
+                    >
+                      {account.name}
+                    </Button>{:else}{account.name}{/if}
+                </th>
+                <td>{accountKinds[account.kind]}</td><td class="amount">
+                  {rp(account.balance)}
+                </td><td>
+                  {account.active ? 'Aktif' : 'Tidak aktif'}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
 </div>

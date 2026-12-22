@@ -29,7 +29,7 @@ export const systemMenu: MenuItem[] = [
   },
   {
     href: '/system/activity',
-    label: 'Log aktivitas',
+    label: 'Log Aktivitas',
     section: 'activity',
     permission: 'system.activity.read',
   },

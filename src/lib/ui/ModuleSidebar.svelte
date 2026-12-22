@@ -89,4 +89,9 @@
     position: sticky;
     top: 2.5rem;
   }
+  @media (max-width: 760px) {
+    .sidebar-edge {
+      position: static;
+    }
+  }
 </style>
