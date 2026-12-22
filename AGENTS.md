@@ -11,6 +11,14 @@ Read this file and inspect relevant code and tests before editing. Keep changes 
 - Start with `npm ci` and `npm run dev`. Use only Vitest and Rust unit tests plus isolated Rust integration tests. Do not add browser, GUI, end-to-end or visual regression automation.
 - Run `npm run format`, `npm run format:check`, `npm run check`, `npm run lint` and `npm test` for relevant changes. Verify release or packaging changes with `npm run build`. Report actual outcomes, assumptions, skipped checks and unresolved issues.
 
+## Tables and record lists
+
+Use the project-local [records-ui skill](.agents/skills/records-ui/SKILL.md) whenever creating, changing or reviewing a table or record list, including embedded lists, history and report views. Start from **Log Aktivitas** and its component tests. Adapt the controls to the user's task, data and permissions.
+
+- For each view, decide how users identify, find, compare and act on records. Consider search, dependent filters, sorting, date ranges and presets, column visibility, pagination, details and row actions. Prioritize speed and clarity, then refine spacing and visual hierarchy.
+- Keep internal IDs and UUIDs out of visible rows and columns. Use meaningful labels and offer copy or details when users need an exact ID.
+- Always consult the [Carbon Components Svelte index](https://svelte.carbondesignsystem.com/llms.txt) for the specific interaction. Use the built-in component that fits and confirm its API against the installed version.
+
 ## Form validation
 
 Apply these rules to every form and all important inputs, including standalone controls, dialogs and multi-step flows.

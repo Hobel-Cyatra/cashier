@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tabel dan Daftar Data"
+  short_description: "Rancang tabel dan filter sesuai tugas pengguna"
+  default_prompt: "Gunakan $records-ui untuk meninjau tabel ini, memilih komponen Carbon yang sesuai, dan memudahkan pengguna menemukan serta memproses data."

@@ -72,6 +72,8 @@ Set `PG_BIN` to a local PostgreSQL installation's binary directory. Run `cargo t
 
 ## Optional repository tools
 
+The project includes the [records-ui skill](.agents/skills/records-ui/SKILL.md) for tables and record lists. Codex can discover it in this checkout without running the optional installer. Invoke it explicitly with `$records-ui`.
+
 The [Svelte MCP server](https://svelte.dev/docs/mcp/remote-setup) provides documentation through `.codex/config.toml` and `opencode.json` for trusted Codex and OpenCode 2 projects. Only section listing and documentation retrieval are enabled. These calls require internet access. Check with `codex mcp get svelte` or `opencode mcp list`. Use Cargo, Clippy, local Carbon types, upstream docs and temporary database tests for the other layers. No agent needs live database or desktop access.
 
 With Python 3 and the Codex system skill installer available, run `npm run setup:skills`. The script uses `CODEX_HOME` (default `~/.codex`) to find the installer and downloads [Superpowers 7.1.0](https://github.com/obra/superpowers/tree/v7.1.0/skills) and [Ponytail 5.4.0](https://github.com/DietrichGebert/ponytail/tree/v5.4.0/skills/ponytail) by commit into [`.agents/skills/`](https://developers.openai.com/codex/skills/). Open a new agent session for discovery. The script skips existing skill folders with a manifest. Review pinned revisions in `scripts/install-skills.py` before updating, then move aside only the affected generated folders and rerun setup. No global hooks or credentials are installed.
