@@ -22,11 +22,11 @@
     type Save,
   } from './model.js';
 
-  let { data, save, initial }: { data: Snapshot; save: Save; initial?: number } = $props();
+  let { data, save, initial }: { data: Snapshot; save: Save; initial?: string } = $props();
   const options = $derived(choices(data.accounts));
   const active = $derived(data.active);
-  const name = (account: number) => accountName(data.accounts, account);
-  const locked = (accounts: number[]) => active?.accounts.some((a) => accounts.includes(a.account));
+  const name = (account: string) => accountName(data.accounts, account);
+  const locked = (accounts: string[]) => active?.accounts.some((a) => accounts.includes(a.account));
   const restriction = $derived(
     'Akun digunakan oleh sesi #' +
       active?.id +
@@ -47,7 +47,7 @@
   });
   let start = $state(localTime().slice(0, 8) + '01');
   let end = $state(localTime().slice(0, 10));
-  let filter = $derived(String(initial ?? ''));
+  let filter = $derived(initial ?? '');
   let day = $state('');
   let trigger: HTMLElement | null;
   const dateError = $derived(
@@ -60,7 +60,7 @@
           : '',
   );
   const points = $derived(
-    filter && !dateError ? dailyBalances(data.transactions, Number(filter), start, end) : [],
+    filter && !dateError ? dailyBalances(data.transactions, filter, start, end) : [],
   );
   const entries = $derived(
     data.transactions.filter((e) => {
@@ -68,7 +68,7 @@
       const date = (e.posted ?? e.created).slice(0, 10);
       return (
         !dateError &&
-        e.lines.some((l) => l.account === Number(filter)) &&
+        e.lines.some((l) => l.account === filter) &&
         (day ? e.posted?.slice(0, 10) === day : date >= start && date <= end)
       );
     }),
@@ -83,14 +83,14 @@
   let adjustment = $state('');
   const transfer = $derived(kind === 'transfer');
   const reverse = $derived(kind === 'reversal');
-  const original = $derived(originals.find((e) => e.id === Number(reversal)));
+  const original = $derived(originals.find((e) => e.id === reversal));
   const blocked = $derived(
     locked(
       reverse
         ? (original?.lines.map((l) => l.account) ?? [])
         : transfer
-          ? [Number(account), Number(destination)]
-          : [Number(account)],
+          ? [account, destination]
+          : [account],
     ),
   );
   const errors = $derived({
@@ -112,8 +112,8 @@
           ' ' +
           rp(parseMoney(amount) ?? 0n) +
           ' · ' +
-          name(Number(account)) +
-          (transfer ? ' → ' + name(Number(destination)) : ''),
+          name(account) +
+          (transfer ? ' → ' + name(destination) : ''),
   );
   function reset() {
     creating = false;
@@ -127,11 +127,11 @@
       description,
       post,
       ...(reverse
-        ? { reversal: Number(reversal) }
+        ? { reversal: reversal }
         : {
-            account: Number(account),
+            account: account,
             amount: canonical(amount),
-            ...(transfer ? { destination: Number(destination) } : {}),
+            ...(transfer ? { destination: destination } : {}),
           }),
     });
     reset();
@@ -208,7 +208,7 @@
               options={[
                 { value: '', label: 'Pilih transaksi' },
                 ...originals.map((e) => ({
-                  value: String(e.id),
+                  value: e.id,
                   label: '#' + e.id + ' · ' + entryKinds[e.kind] + ' · ' + e.description,
                 })),
               ]}
@@ -293,7 +293,7 @@
 </div>
 {#if filter && !dateError}
   <Chart
-    title={'Tren saldo harian · ' + name(Number(filter))}
+    title={'Tren saldo harian · ' + name(filter)}
     axis="Tanggal pembukuan"
     kind="line"
     data={points}

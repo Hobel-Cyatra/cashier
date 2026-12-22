@@ -2,12 +2,12 @@ use super::super::list as rows;
 use super::*;
 use rusqlite::{OptionalExtension, Row, params};
 
-pub fn blockers(c: &Connection) -> AppResult<Vec<(i64, String)>> {
+pub fn blockers(c: &Connection) -> AppResult<Vec<(Id, String)>> {
     rows(c, "SELECT s.id,s.closed_at FROM cash_sessions s LEFT JOIN cash_entries e ON e.session=s.id AND e.kind='session'
         WHERE s.closed_at IS NOT NULL AND e.posted_at IS NULL ORDER BY s.closed_at,s.id",[],|r|Ok((r.get(0)?,r.get(1)?)))
 }
 
-fn account(c: &Connection, id: Option<i64>, field: &str, cash: bool) -> AppResult<i64> {
+fn account(c: &Connection, id: Option<Id>, field: &str, cash: bool) -> AppResult<Id> {
     let id = id.ok_or_else(|| Fault::new(field, "Pilih akun yang akan digunakan."))?;
     let kind: Option<String> = c
         .query_row("SELECT kind FROM cash_accounts WHERE id=?", [id], |r| {
@@ -42,9 +42,9 @@ fn check_description(c: &Connection, kind: &str, description: &str) -> AppResult
     Ok(())
 }
 
-type Lines = Vec<(i64, Money)>;
+type Lines = Vec<(Id, Money)>;
 
-fn entry_lines(c: &Connection, id: i64) -> AppResult<Lines> {
+fn entry_lines(c: &Connection, id: Id) -> AppResult<Lines> {
     rows(
         c,
         "SELECT account,amount FROM cash_lines WHERE entry=? ORDER BY account",
@@ -53,7 +53,7 @@ fn entry_lines(c: &Connection, id: i64) -> AppResult<Lines> {
     )
 }
 
-fn reverse(c: &Connection, reversal: Option<i64>) -> AppResult<Lines> {
+fn reverse(c: &Connection, reversal: Option<Id>) -> AppResult<Lines> {
     let id = reversal.ok_or_else(|| invalid("reversal"))?;
     let allowed: bool = c.query_row(
         "SELECT EXISTS(SELECT 1 FROM cash_entries WHERE id=?1 AND posted_at IS NOT NULL
@@ -77,12 +77,12 @@ fn reverse(c: &Connection, reversal: Option<i64>) -> AppResult<Lines> {
 struct Entry<'a> {
     kind: &'a str,
     description: &'a str,
-    session: Option<i64>,
-    reversal: Option<i64>,
+    session: Option<Id>,
+    reversal: Option<Id>,
     lines: Lines,
 }
 
-fn save_entry(c: &Connection, a: &Actor, e: Entry, post: bool) -> AppResult<i64> {
+fn save_entry(c: &Connection, a: &Actor, e: Entry, post: bool) -> AppResult<Id> {
     if e.kind != "session" {
         check_description(c, e.kind, e.description).map_err(|mut err| {
             if e.session.is_some() && err.field == "description" {
@@ -91,13 +91,13 @@ fn save_entry(c: &Connection, a: &Actor, e: Entry, post: bool) -> AppResult<i64>
             err
         })?;
     }
-    c.execute("INSERT INTO cash_entries(kind,description,session,reversal,created_at,created_by) VALUES(?,?,?,?,?,?)",
-        params![e.kind,e.description.trim(),e.session,e.reversal,now(),a.id])?;
-    let id = c.last_insert_rowid();
+    let id = Id::new();
+    c.execute("INSERT INTO cash_entries(id,kind,description,session,reversal,created_at,created_by) VALUES(?,?,?,?,?,?,?)",
+        params![id,e.kind,e.description.trim(),e.session,e.reversal,now(),a.id])?;
     for (account, value) in e.lines {
         c.execute(
             "INSERT INTO cash_lines(entry,account,amount) VALUES(?,?,?)",
-            [id, account, value.0],
+            params![id, account, value.0],
         )?;
     }
     if post {
@@ -106,7 +106,7 @@ fn save_entry(c: &Connection, a: &Actor, e: Entry, post: bool) -> AppResult<i64>
     Ok(id)
 }
 
-fn post_entry(c: &Connection, a: &Actor, id: i64, session: Option<i64>) -> AppResult<()> {
+fn post_entry(c: &Connection, a: &Actor, id: Id, session: Option<Id>) -> AppResult<()> {
     let time = now();
     let changed=c.execute("UPDATE cash_entries SET posted_at=?,posted_by=? WHERE id=? AND posted_at IS NULL AND session IS ?",
         params![time,a.id,id,session])?;
@@ -117,7 +117,7 @@ fn post_entry(c: &Connection, a: &Actor, id: i64, session: Option<i64>) -> AppRe
         ));
     }
     for (account, change) in entry_lines(c, id)? {
-        let lock: Option<i64> = c
+        let lock: Option<Id> = c
             .query_row(
                 "SELECT s.id FROM cash_sessions s JOIN cash_session_accounts b ON b.session=s.id
             WHERE s.closed_at IS NULL AND b.account=?",
@@ -153,7 +153,7 @@ fn post_entry(c: &Connection, a: &Actor, id: i64, session: Option<i64>) -> AppRe
 fn settings(c: &Connection) -> AppResult<Settings> {
     Ok(c.query_row("SELECT sale,voucher,withdrawal_receiver,withdrawal_source,withdrawal_fee_account,
         transfer_receiver,transfer_source,transfer_fee_account,topup_receiver,topup_source,topup_fee_account,
-        platform_fee,platform_source FROM cash_settings WHERE id=1",[],|r|{
+        platform_fee,platform_source FROM cash_settings WHERE singleton=1",[],|r|{
         let defaults=|n:usize|->rusqlite::Result<Defaults>{Ok(Defaults{receiver:r.get(n)?,source:r.get(n+1)?,fee_account:r.get(n+2)?})};
         Ok(Settings{sale:r.get(0)?,voucher:r.get(1)?,withdrawal:defaults(2)?,transfer:defaults(5)?,topup:defaults(8)?,
             platform_fee:decimal(r,11)?,platform_source:r.get(12)?})
@@ -185,7 +185,7 @@ fn save_settings(c: &Connection, a: &Actor, s: Settings) -> AppResult<()> {
     }
     c.execute("UPDATE cash_settings SET sale=?,voucher=?,withdrawal_receiver=?,withdrawal_source=?,withdrawal_fee_account=?,
         transfer_receiver=?,transfer_source=?,transfer_fee_account=?,topup_receiver=?,topup_source=?,topup_fee_account=?,
-        platform_fee=?,platform_source=?,modified_at=?,modified_by=? WHERE id=1",params![s.sale,s.voucher,w.receiver,w.source,w.fee_account,
+        platform_fee=?,platform_source=?,modified_at=?,modified_by=? WHERE singleton=1",params![s.sale,s.voucher,w.receiver,w.source,w.fee_account,
         t.receiver,t.source,t.fee_account,u.receiver,u.source,u.fee_account,fee.0,s.platform_source,now(),a.id])?;
     Ok(())
 }
@@ -194,7 +194,7 @@ fn decimal(r: &Row<'_>, i: usize) -> rusqlite::Result<String> {
     Ok(Money(r.get(i)?).decimal())
 }
 
-fn open_session(c: &Connection, a: &Actor, actual: Money, confirmation: &str) -> AppResult<i64> {
+fn open_session(c: &Connection, a: &Actor, actual: Money, confirmation: &str) -> AppResult<Id> {
     if !blockers(c)?.is_empty() {
         return Err(Fault::new(
             "",
@@ -224,16 +224,16 @@ fn open_session(c: &Connection, a: &Actor, actual: Money, confirmation: &str) ->
             "Ketik Saya memutuskan selesaikan nanti untuk menunda penyelesaian selisih.",
         ));
     }
+    let id = Id::new();
     c.execute(
-        "INSERT INTO cash_sessions(drawer,actual,created_at,created_by) VALUES(?,?,?,?)",
-        params![drawer, actual.0, now(), a.id],
+        "INSERT INTO cash_sessions(id,drawer,actual,created_at,created_by) VALUES(?,?,?,?,?)",
+        params![id, drawer, actual.0, now(), a.id],
     )?;
-    let id = c.last_insert_rowid();
     c.execute("INSERT INTO cash_session_accounts(session,account,opening) SELECT ?,id,balance FROM cash_accounts WHERE active=1",[id])?;
     Ok(id)
 }
 
-fn active_id(c: &Connection) -> AppResult<Option<i64>> {
+fn active_id(c: &Connection) -> AppResult<Option<Id>> {
     Ok(c.query_row(
         "SELECT id FROM cash_sessions WHERE closed_at IS NULL",
         [],
@@ -242,14 +242,14 @@ fn active_id(c: &Connection) -> AppResult<Option<i64>> {
     .optional()?)
 }
 
-fn discrepancy(c: &Connection, session: i64) -> AppResult<(i64, Money)> {
+fn discrepancy(c: &Connection, session: Id) -> AppResult<(Id, Money)> {
     let (drawer,actual,opening,adjustment)=c.query_row("SELECT s.drawer,s.actual,b.opening,b.adjustment FROM cash_sessions s
         JOIN cash_session_accounts b ON b.session=s.id AND b.account=s.drawer WHERE s.id=? AND s.closed_at IS NULL",
         [session],|r|Ok((r.get(0)?,Money(r.get(1)?),Money(r.get(2)?),Money(r.get(3)?)))).optional()?.ok_or_else(||invalid(""))?;
     Ok((drawer, difference(actual, add(opening, adjustment)?)?))
 }
 
-fn close_session(c: &Connection, a: &Actor, session: i64, closing: Money) -> AppResult<()> {
+fn close_session(c: &Connection, a: &Actor, session: Id, closing: Money) -> AppResult<()> {
     if discrepancy(c, session)?.1.0 != 0 {
         return Err(Fault::new(
             "",
@@ -284,7 +284,7 @@ fn close_session(c: &Connection, a: &Actor, session: i64, closing: Money) -> App
     Ok(())
 }
 
-fn save_payment(c: &Connection, a: &Actor, p: Payment) -> AppResult<i64> {
+fn save_payment(c: &Connection, a: &Actor, p: Payment) -> AppResult<Id> {
     if active_id(c)? != Some(p.session) {
         return Err(Fault::new("", "Sesi ini tidak aktif. Perbarui halaman."));
     }
@@ -309,7 +309,7 @@ fn save_payment(c: &Connection, a: &Actor, p: Payment) -> AppResult<i64> {
     } else {
         positive(&p.amount, "amount")?
     };
-    let member = |id: Option<i64>, field: &str| -> AppResult<i64> {
+    let member = |id: Option<Id>, field: &str| -> AppResult<Id> {
         let id = account(c, id, field, kind == "withdrawal" && field == "source")?;
         let active: bool = c.query_row(
             "SELECT EXISTS(SELECT 1 FROM cash_session_accounts WHERE session=? AND account=?)",
@@ -362,10 +362,10 @@ fn save_payment(c: &Connection, a: &Actor, p: Payment) -> AppResult<i64> {
         components.push((member(p.source, "source")?, "out", "custom", outgoing));
     }
     let total = add(add(amount, fee)?, platform)?;
-    c.execute("INSERT INTO cash_payments(session,kind,amount,fee,platform_fee,total,notes,created_at,created_by)
-        VALUES(?,?,?,?,?,?,?,?,?)",params![p.session,kind,amount.0,fee.0,platform.0,total.0,p.notes.trim(),now(),a.id])?;
-    let id = c.last_insert_rowid();
-    let mut deltas = std::collections::BTreeMap::<i64, (Money, Money)>::new();
+    let id = Id::new();
+    c.execute("INSERT INTO cash_payments(id,session,kind,amount,fee,platform_fee,total,notes,created_at,created_by)
+        VALUES(?,?,?,?,?,?,?,?,?,?)",params![id,p.session,kind,amount.0,fee.0,platform.0,total.0,p.notes.trim(),now(),a.id])?;
+    let mut deltas = std::collections::BTreeMap::<Id, (Money, Money)>::new();
     for (account, direction, component, value) in components {
         c.execute("INSERT INTO cash_components(payment,component,direction,account,amount) VALUES(?,?,?,?,?)",
             params![id,component,direction,account,value.0])?;
@@ -393,7 +393,7 @@ fn save_payment(c: &Connection, a: &Actor, p: Payment) -> AppResult<i64> {
         }
         c.execute(
             "UPDATE cash_session_accounts SET incoming=?,outgoing=? WHERE session=? AND account=?",
-            [incoming.0, outgoing.0, p.session, account],
+            params![incoming.0, outgoing.0, p.session, account],
         )?;
     }
     Ok(id)
@@ -443,11 +443,11 @@ pub fn execute(c: &Connection, a: &Actor, request: Request) -> AppResult<()> {
                     "Nama akun sudah digunakan. Pilih nama lain.",
                 ));
             }
+            let id = Id::new();
             c.execute(
-                "INSERT INTO cash_accounts(name,kind,created_at,created_by) VALUES(?,?,?,?)",
-                params![name, kind, now(), a.id],
+                "INSERT INTO cash_accounts(id,name,kind,created_at,created_by) VALUES(?,?,?,?,?)",
+                params![id, name, kind, now(), a.id],
             )?;
-            let id = c.last_insert_rowid();
             save_entry(
                 c,
                 a,
@@ -558,13 +558,15 @@ pub fn execute(c: &Connection, a: &Actor, request: Request) -> AppResult<()> {
             )?;
             c.execute(
                 "UPDATE cash_session_accounts SET adjustment=? WHERE session=? AND account=?",
-                [value.0, session, drawer],
+                params![value.0, session, drawer],
             )?;
             id
         }
         Request::Settings { settings } => {
             save_settings(c, a, settings)?;
-            1
+            c.query_row("SELECT id FROM cash_settings WHERE singleton=1", [], |r| {
+                r.get(0)
+            })?
         }
         Request::Tariff {
             id,
@@ -611,9 +613,10 @@ pub fn execute(c: &Connection, a: &Actor, request: Request) -> AppResult<()> {
                 }
                 id
             } else {
-                c.execute("INSERT INTO cash_tariffs(kind,lower_bound,upper_bound,fee,created_at,created_by) VALUES(?,?,?,?,?,?)",
-                    params![kind,lower.0,upper.0,fee.0,now(),a.id])?;
-                c.last_insert_rowid()
+                let id = Id::new();
+                c.execute("INSERT INTO cash_tariffs(id,kind,lower_bound,upper_bound,fee,created_at,created_by) VALUES(?,?,?,?,?,?,?)",
+                    params![id,kind,lower.0,upper.0,fee.0,now(),a.id])?;
+                id
             }
         }
         Request::RemoveTariff { id } => {
@@ -623,11 +626,18 @@ pub fn execute(c: &Connection, a: &Actor, request: Request) -> AppResult<()> {
             id
         }
         Request::Activate { accounts } => {
+            let previous: Vec<Id> =
+                rows(c, "SELECT id FROM cash_accounts WHERE active=1", [], |r| {
+                    r.get(0)
+                })?;
             let time = now();
-            c.execute(
-                "UPDATE cash_accounts SET active=0,modified_at=?,modified_by=? WHERE active=1",
-                params![time, a.id],
-            )?;
+            for id in previous.iter().filter(|id| !accounts.contains(id)) {
+                c.execute(
+                    "UPDATE cash_accounts SET active=0,modified_at=?,modified_by=? WHERE id=?",
+                    params![time, a.id, id],
+                )?;
+                audit(c, a, code, *id, "Nonaktif")?;
+            }
             for id in accounts {
                 if c.execute(
                     "UPDATE cash_accounts SET active=1,modified_at=?,modified_by=? WHERE id=?",
@@ -636,8 +646,11 @@ pub fn execute(c: &Connection, a: &Actor, request: Request) -> AppResult<()> {
                 {
                     return Err(invalid("accounts"));
                 }
+                if !previous.contains(&id) {
+                    audit(c, a, code, id, "Aktif")?;
+                }
             }
-            1
+            return Ok(());
         }
         Request::Open {
             actual,
@@ -666,7 +679,7 @@ pub fn execute(c: &Connection, a: &Actor, request: Request) -> AppResult<()> {
 }
 
 fn entries(c: &Connection) -> AppResult<Vec<Value>> {
-    let mut lines = std::collections::BTreeMap::<i64, Vec<Value>>::new();
+    let mut lines = std::collections::BTreeMap::<Id, Vec<Value>>::new();
     let mut stmt =
         c.prepare("SELECT entry,account,amount FROM cash_lines ORDER BY entry,account")?;
     let mut cursor = stmt.query([])?;
@@ -674,19 +687,19 @@ fn entries(c: &Connection) -> AppResult<Vec<Value>> {
         lines
             .entry(r.get(0)?)
             .or_default()
-            .push(json!({"account":r.get::<_,i64>(1)?,"amount":decimal(r,2)?}));
+            .push(json!({"account":r.get::<_,Id>(1)?,"amount":decimal(r,2)?}));
     }
     rows(
         c,
-        "SELECT id,kind,description,created_at,posted_at,session,reversal FROM cash_entries ORDER BY id",
+        "SELECT id,kind,description,created_at,posted_at,session,reversal FROM cash_entries ORDER BY created_at,id",
         [],
         |r| {
-            let id: i64 = r.get(0)?;
+            let id: Id = r.get(0)?;
             let posted: Option<String> = r.get(4)?;
             Ok(
                 json!({"id":id,"kind":r.get::<_,String>(1)?,"description":r.get::<_,String>(2)?,
             "created":r.get::<_,String>(3)?,"status":if posted.is_some(){"posted"}else{"draft"},"posted":posted,
-            "session":r.get::<_,Option<i64>>(5)?,"reversal":r.get::<_,Option<i64>>(6)?,"lines":lines.remove(&id).unwrap_or_default()}),
+            "session":r.get::<_,Option<Id>>(5)?,"reversal":r.get::<_,Option<Id>>(6)?,"lines":lines.remove(&id).unwrap_or_default()}),
             )
         },
     )
@@ -694,25 +707,25 @@ fn entries(c: &Connection) -> AppResult<Vec<Value>> {
 
 fn payments(
     c: &Connection,
-    session: i64,
+    session: Id,
     closed: Option<&str>,
     closer: Option<&str>,
 ) -> AppResult<Vec<Value>> {
-    let mut lines = std::collections::BTreeMap::<i64, Vec<Value>>::new();
+    let mut lines = std::collections::BTreeMap::<Id, Vec<Value>>::new();
     let mut stmt = c.prepare_cached(
         "SELECT b.payment,b.component,b.direction,b.account,b.amount FROM cash_components b
-        JOIN cash_payments p ON b.payment=p.id WHERE p.session=? ORDER BY b.payment,b.rowid",
+        JOIN cash_payments p ON b.payment=p.id WHERE p.session=? ORDER BY b.payment,b.component,b.direction",
     )?;
     let mut cursor = stmt.query([session])?;
     while let Some(r) = cursor.next()? {
         lines.entry(r.get(0)?).or_default().push(
             json!({"component":r.get::<_,String>(1)?,"direction":r.get::<_,String>(2)?,
-            "account":r.get::<_,i64>(3)?,"amount":decimal(r,4)?}),
+            "account":r.get::<_,Id>(3)?,"amount":decimal(r,4)?}),
         );
     }
     rows(c,"SELECT p.id,p.kind,p.created_at,u.username,p.amount,p.fee,p.platform_fee,p.total,p.notes FROM cash_payments p
-        JOIN users u ON u.id=p.created_by WHERE p.session=? ORDER BY p.id",[session],|r|{
-        let id:i64=r.get(0)?;
+        JOIN users u ON u.id=p.created_by WHERE p.session=? ORDER BY p.created_at,p.id",[session],|r|{
+        let id:Id=r.get(0)?;
         let kind:String=r.get(1)?;
         let mut notes:String=r.get(8)?;
         if notes.is_empty() && let (Some(date),Some(username))=(closed,closer) {
@@ -735,14 +748,14 @@ enum SessionView {
     History,
 }
 
-fn session_details(c: &Connection, id: i64, view: SessionView) -> AppResult<Value> {
+fn session_details(c: &Connection, id: Id, view: SessionView) -> AppResult<Value> {
     let show_balances = matches!(view, SessionView::Balances | SessionView::History);
     let show_payments = matches!(view, SessionView::Payments | SessionView::History);
     let show_opening = !matches!(view, SessionView::Payments);
     let (drawer,actual,closing,opened,closed,cashier,closer,posted)=c.query_row("SELECT s.drawer,s.actual,s.closing,s.created_at,
         s.closed_at,u.username,v.username,e.posted_at IS NOT NULL FROM cash_sessions s JOIN users u ON u.id=s.created_by
         LEFT JOIN users v ON v.id=s.closed_by LEFT JOIN cash_entries e ON e.session=s.id AND e.kind='session' WHERE s.id=?",[id],|r|{
-            Ok((r.get::<_,i64>(0)?,Money(r.get(1)?),r.get::<_,Option<i64>>(2)?.map(|n|Money(n).decimal()),r.get::<_,String>(3)?,
+            Ok((r.get::<_,Id>(0)?,Money(r.get(1)?),r.get::<_,Option<i64>>(2)?.map(|n|Money(n).decimal()),r.get::<_,String>(3)?,
                 r.get::<_,Option<String>>(4)?,r.get::<_,String>(5)?,r.get::<_,Option<String>>(6)?,r.get::<_,bool>(7)?))
         })?;
     let status = if closed.is_none() {
@@ -766,7 +779,7 @@ fn session_details(c: &Connection, id: i64, view: SessionView) -> AppResult<Valu
         [id],
         |r| {
             Ok((
-                r.get::<_, i64>(0)?,
+                r.get::<_, Id>(0)?,
                 Money(r.get(1)?),
                 Money(r.get(2)?),
                 Money(r.get(3)?),
@@ -866,9 +879,11 @@ pub fn snapshot(c: &Connection, a: &Actor, counter: bool) -> AppResult<Value> {
         settings(c)?
     } else {
         let sale = if read_sessions {
-            c.query_row("SELECT sale FROM cash_settings WHERE id=1", [], |r| {
-                r.get(0)
-            })?
+            c.query_row(
+                "SELECT sale FROM cash_settings WHERE singleton=1",
+                [],
+                |r| r.get(0),
+            )?
         } else {
             None
         };
@@ -889,7 +904,7 @@ pub fn snapshot(c: &Connection, a: &Actor, counter: bool) -> AppResult<Value> {
             [],
             |r| {
                 Ok(
-                    json!({"id":r.get::<_,i64>(0)?,"kind":r.get::<_,String>(1)?,"lower":decimal(r,2)?,"upper":decimal(r,3)?,"fee":decimal(r,4)?}),
+                    json!({"id":r.get::<_,Id>(0)?,"kind":r.get::<_,String>(1)?,"lower":decimal(r,2)?,"upper":decimal(r,3)?,"fee":decimal(r,4)?}),
                 )
             },
         )?
@@ -899,13 +914,13 @@ pub fn snapshot(c: &Connection, a: &Actor, counter: bool) -> AppResult<Value> {
     let all_names = read_accounts || read_entries || !counter && read_settings;
     let accounts=rows(c,"SELECT id,name,kind,balance,active FROM cash_accounts a WHERE ?1
         OR (?2 AND (active=1 OR id=?3)) OR EXISTS (SELECT 1 FROM cash_session_accounts b JOIN cash_sessions s ON s.id=b.session
-        WHERE b.account=a.id AND ((?4 AND s.closed_at IS NOT NULL) OR (?5 AND s.closed_at IS NULL))) ORDER BY id",
+        WHERE b.account=a.id AND ((?4 AND s.closed_at IS NOT NULL) OR (?5 AND s.closed_at IS NULL))) ORDER BY a.created_at,a.id",
         params![all_names,read_sessions,settings.sale,history,active.is_some()],|r|{
             let active:bool=r.get(4)?;
             let balance=if (!counter && read_accounts) || active && read_sessions{
                 decimal(r,3)?
             }else{"0".into()};
-            Ok(json!({"id":r.get::<_,i64>(0)?,"name":r.get::<_,String>(1)?,"kind":r.get::<_,String>(2)?,"balance":balance,"active":active}))
+            Ok(json!({"id":r.get::<_,Id>(0)?,"name":r.get::<_,String>(1)?,"kind":r.get::<_,String>(2)?,"balance":balance,"active":active}))
         })?;
     Ok(
         json!({"accounts":accounts,"active":active,"sessions":sessions,"settings":settings,"transactions":transactions,"tariffs":tariffs,

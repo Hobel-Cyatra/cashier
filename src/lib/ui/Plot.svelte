@@ -13,6 +13,7 @@
   } from '@carbon/charts-svelte';
   import { carbonTheme, settings } from '../preferences.svelte.js';
   import { plotAxis, plotIndex, displayValue, type Point, type Kind, type Datum } from './plot.js';
+  import { fitChartTooltips } from './chart-tooltip.js';
 
   let {
     data,
@@ -102,6 +103,20 @@
 </script>
 
 <!-- The adjacent controls present the exact source values instead of SVG coordinates. -->
-<div aria-hidden="true">
+<div class="plot" aria-hidden="true" {@attach fitChartTooltips}>
   <Graph bind:chart data={coords} {options} />
 </div>
+
+<style>
+  .plot {
+    min-width: 0;
+  }
+  .plot :global([role='tooltip']) {
+    max-width: min(20rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    pointer-events: auto;
+  }
+</style>

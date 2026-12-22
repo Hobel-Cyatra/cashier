@@ -15,6 +15,9 @@
     unit = money ? 'Rupiah' : 'Jumlah',
     id = uid,
     onselect,
+    table = $bindable(false),
+    series = $bindable(''),
+    index = $bindable(0),
   }: {
     title: string;
     kind: Kind;
@@ -23,11 +26,11 @@
     axis?: string;
     unit?: string;
     id?: string;
+    table?: boolean;
+    series?: string;
+    index?: number;
     onselect?: (label: string, group: string) => void;
   } = $props();
-  let table = $state(false);
-  let series = $state('');
-  let index = $state(0);
   let attempt = $state(0);
   let failed = $state(false);
   const groups = $derived([...new Set(data.map((p) => p.group))]);
@@ -129,7 +132,12 @@
         Berikutnya
       </Button>
       {#if onselect}
-        <Button size="sm" kind="tertiary" onclick={() => choose(rows[index] ? index : 0)}>
+        <Button
+          id={id + '-detail'}
+          size="sm"
+          kind="tertiary"
+          onclick={() => choose(rows[index] ? index : 0)}
+        >
           Lihat rincian
         </Button>
       {/if}
@@ -151,6 +159,7 @@
                     <Button
                       kind="ghost"
                       size="sm"
+                      id={id + '-row-' + i}
                       aria-label={'Lihat rincian ' + row.label + ' ' + row.group}
                       onclick={() => choose(i)}
                     >

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTauri } from '@tauri-apps/api/core';
   import Grid from 'carbon-components-svelte/src/Grid/Grid.svelte';
   import Row from 'carbon-components-svelte/src/Grid/Row.svelte';
   import Column from 'carbon-components-svelte/src/Grid/Column.svelte';
@@ -25,7 +26,9 @@
   <Row>
     <Column lg={12} xlg={10}>
       <p class="bx--type-body-02">
-        Pilih tema aplikasi. Perubahan tersimpan otomatis di perangkat ini.
+        {isTauri()
+          ? 'Pilih tema aplikasi. Perubahan tersimpan otomatis untuk pengguna Anda.'
+          : 'Pilih tema aplikasi.'}
       </p>
       <TileGroup
         name="theme"
@@ -66,7 +69,7 @@
 
   .themes {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: var(--cds-spacing-05);
   }
 

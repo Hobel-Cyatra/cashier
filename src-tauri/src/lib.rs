@@ -29,34 +29,38 @@ fn log_failure(message: &str) {
 
 fn database_error(error: impl std::fmt::Display) -> &'static str {
     log_failure(&format!("Database operation failed: {error}"));
-    "database_unavailable"
+    if error.to_string() == database::UNSUPPORTED_SCHEMA {
+        database::UNSUPPORTED_SCHEMA
+    } else {
+        "Basis data tidak tersedia. Tutup aplikasi lalu coba lagi."
+    }
 }
 
 #[tauri::command]
-async fn get_preferences(state: State<'_, AppState>) -> Result<Preferences, &'static str> {
-    let database = state.inner().as_ref().map_err(|code| *code)?;
-    database.preferences().map_err(database_error)
+async fn get_preferences(
+    state: State<'_, AppState>,
+    ticket: Option<String>,
+) -> AppResult<Preferences> {
+    db(&state)?.preferences(ticket.as_deref())
 }
 
 #[tauri::command]
 async fn set_theme(
     state: State<'_, AppState>,
+    ticket: String,
     request: Preferences,
     window: WebviewWindow,
-) -> Result<(), &'static str> {
-    let database = state.inner().as_ref().map_err(|code| *code)?;
-    database.set_theme(request.theme).map_err(database_error)?;
+) -> AppResult<()> {
+    db(&state)?.set_theme(&ticket, request.theme)?;
     notify(&window, "theme-changed");
     Ok(())
 }
 
 fn db<'a>(state: &'a State<'_, AppState>) -> AppResult<&'a Database> {
-    state.inner().as_ref().map_err(|_| {
-        Fault::new(
-            "",
-            "Basis data tidak tersedia. Tutup aplikasi lalu coba lagi.",
-        )
-    })
+    state
+        .inner()
+        .as_ref()
+        .map_err(|message| Fault::new("", message))
 }
 fn window_error(error: tauri::Error) -> Fault {
     log_failure(&format!("Window operation failed: {error}"));
@@ -173,7 +177,7 @@ async fn open_counter(
     state: State<'_, AppState>,
     ticket: String,
     window: WebviewWindow,
-) -> AppResult<Vec<(i64, String)>> {
+) -> AppResult<Vec<(identity::Id, String)>> {
     let blocked = db(&state)?.authorized(&ticket, false, |c, a| {
         if !a.module("counter") {
             return Err(Fault::denied());

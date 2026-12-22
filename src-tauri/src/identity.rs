@@ -3,7 +3,68 @@ use argon2::{
     Argon2,
     password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
-use serde::Deserialize;
+use rusqlite::{
+    ToSql,
+    types::{FromSql, FromSqlResult, ToSqlOutput, ValueRef},
+};
+use serde::{Deserialize, Serialize};
+use std::{fmt, str::FromStr};
+use uuid::{Uuid, Variant, Version};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String")]
+pub struct Id(Uuid);
+
+impl Id {
+    pub(crate) fn new() -> Self {
+        Self(Uuid::now_v7())
+    }
+}
+
+impl fmt::Display for Id {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl FromStr for Id {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        const INVALID: &str = "ID harus berupa UUIDv7 dengan huruf kecil dan tanda hubung.";
+        let uuid = Uuid::parse_str(value).map_err(|_| INVALID)?;
+        if uuid.get_version() != Some(Version::SortRand)
+            || uuid.get_variant() != Variant::RFC4122
+            || uuid.to_string() != value
+        {
+            return Err(INVALID);
+        }
+        Ok(Self(uuid))
+    }
+}
+
+impl TryFrom<String> for Id {
+    type Error = &'static str;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        value.parse()
+    }
+}
+
+impl ToSql for Id {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::from(self.to_string()))
+    }
+}
+
+impl FromSql for Id {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        value
+            .as_str()?
+            .parse()
+            .map_err(|err: &str| rusqlite::types::FromSqlError::Other(err.into()))
+    }
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,24 +116,24 @@ pub enum Action {
         pins: Vec<String>,
     },
     User {
-        id: Option<i64>,
+        id: Option<Id>,
         profile: Profile,
-        roles: Vec<i64>,
+        roles: Vec<Id>,
     },
     Reset {
-        id: i64,
+        id: Id,
     },
     Status {
-        id: i64,
+        id: Id,
         state: String,
     },
     Role {
-        id: Option<i64>,
+        id: Option<Id>,
         name: String,
         permissions: Vec<String>,
     },
     Archive {
-        id: i64,
+        id: Id,
     },
     Rule {
         kind: String,
@@ -80,7 +141,7 @@ pub enum Action {
         minimum: i64,
     },
     Delete {
-        id: i64,
+        id: Id,
     },
 }
 

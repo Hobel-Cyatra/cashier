@@ -18,7 +18,7 @@
   import Balances from './Balances.svelte';
 
   let { session, accounts }: { session: Session; accounts: Account[] } = $props();
-  const name = (id: number) => accountName(accounts, id);
+  const name = (id: string) => accountName(accounts, id);
   const components = {
     principal: 'Dana pokok',
     fee: 'Biaya jasa toko',
@@ -52,7 +52,7 @@
   type Filter =
     { type: 'account'; label: string; group: string } | { type: 'source' | 'hour'; label: string };
   let filter = $state<Filter>();
-  let selected = $state<number>();
+  let selected = $state<string>();
   let origin: HTMLElement | null;
   function apply(value: Filter) {
     origin = document.activeElement as HTMLElement;

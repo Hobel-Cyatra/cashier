@@ -16,7 +16,7 @@ The desktop opens maximized. Use F11 to toggle full-screen mode.
 
 Administrators can delegate only permissions they already hold. The owner can assign any role. Use **Saya** to edit your own profile or change your password.
 
-Use **F11** to toggle full screen. Pin frequently used modules on the home page. **Lokasi log** shows the release error log location.
+Pin frequently used modules on the home page. Use **Beranda** in the top bar to return there. Each module sidebar has a hide button and a compact chevron to reopen it.
 
 ## Start on Windows
 
@@ -47,18 +47,20 @@ The release executable is `src-tauri/target/release/hobel-cyatra.exe`. The insta
 
 ## Project map
 
-- `src/routes/` contains the desktop shell and error boundary. `src/lib/` contains shared state, typed IPC, administration, cash workflows and Carbon controls. Vitest tests live beside the components.
+- `src/routes/+layout.svelte` contains the desktop toolbar, window events, theme and unsaved-change dialog. The `(access)` group contains login and setup. The `(app)` group contains the home grid and the `cash`, `counter`, `me`, `users` and `system` routes. A module URL opens its first permitted page. Session detail URLs use the session UUID. Payment URLs identify the payment type. The counter opens in its own window.
+- Page-specific forms and tests live beside their routes. Shared state, typed IPC, reports and Carbon controls live under `src/lib/`.
 - `src-tauri/src/` holds the Tauri entry point, authentication, permissions, SQLite operations and ledger. Rust tests use in-memory or temporary databases.
 - `src-tauri/tauri.conf.json` and `src-tauri/capabilities/main.json` restrict the local main and counter windows to application commands, lifecycle events and display controls. The frontend has no SQL, shell or filesystem command.
-- `wbl-logo.png` is the approved source wordmark. The Windows icon uses its W, isolated on a transparent square and converted with `npm run tauri -- icon <square.png>`. Keep the Windows assets in `src-tauri/icons/` and the NSIS strings in `src-tauri/installer/`.
 
 ## Preferences and migrations
 
 On startup, Rust creates `%LOCALAPPDATA%\com.hobelcyatra.cashier\cashier.sqlite3`. Debug builds use the separate `dev\cashier.sqlite3` below that directory. One synchronized `rusqlite` connection uses bundled SQLite, foreign keys, WAL and a five-second busy timeout.
 
-Add numbered SQL files under `src-tauri/migrations/` and append their `include_str!` entries to `MIGRATIONS` in `database.rs`. Keep released migrations immutable. [rusqlite_migration](https://docs.rs/rusqlite_migration/) applies pending changes transactionally and owns `PRAGMA user_version`. Update the migration tests for each version. Test upgrades with temporary data.
+The consolidated version 1 schema starts in `src-tauri/migrations/001_initial.sql`. Rust generates UUIDv7 primary keys for every table. Foreign keys and IPC payloads use canonical lowercase UUID strings. Keep future migrations numbered and append them in order. Test each upgrade with temporary data.
 
-The default preference follows Windows, including changes while running. Carbon Gray 10 is light and Gray 80 is dark. The [Carbon theme](https://github.com/carbon-design-system/carbon-components-svelte#theming) applies to the document before the desktop window opens. Failed writes restore the previous choice.
+The previous preproduction schema requires an explicit reset. Close Hobel Cyatra, then move `cashier.sqlite3`, `cashier.sqlite3-wal` and `cashier.sqlite3-shm` together, if present, to a backup directory for that installation. Development and release use separate databases. On the next launch, initialize the owner and store again. Existing users and transactions stay in the old files.
+
+Before login, the theme follows Windows. Each signed-in user can save **Ikuti sistem**, **Terang** or **Gelap**. The main and counter windows follow that user's choice. System mode follows live Windows changes. Logout and expiry restore system mode. Carbon Gray 10 is light and Gray 80 is dark. Failed writes restore the previous choice.
 
 User passwords are hashed with Argon2id. The local database also holds personal data, session state and financial records. Restrict access to the Windows account and protect backups. Release errors go to `critical.log` alongside the database. Debug errors go to the terminal.
 

@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { loadPreferences } from './preferences.svelte.js';
 
 export type Profile = {
   username: string;
@@ -13,7 +14,7 @@ export type Launch = {
   stage: 'owner' | 'store' | 'login' | 'home';
   ticket?: string;
   store?: string;
-  user?: (Profile & { id: number; owner: boolean; permissions: string[]; pins: string[] }) | null;
+  user?: (Profile & { id: string; owner: boolean; permissions: string[]; pins: string[] }) | null;
 };
 export type Issue = { field: string; message: string };
 export const app = $state({
@@ -21,16 +22,13 @@ export const app = $state({
   stage: 'loading' as Launch['stage'] | 'loading',
   ticket: '',
   store: '',
-  page: 'home',
-  initial: '',
-  title: 'Beranda',
   counter: false,
   dirty: false,
   revision: 0,
   error: '',
   notice: '',
   leaving: false,
-  blocked: [] as [number, string][],
+  blocked: [] as [string, string][],
 });
 
 export function can(code: string) {
@@ -85,7 +83,7 @@ export async function refresh() {
       app.notice = '';
       app.dirty = false;
       finishLeave(false);
-      navigate(app.counter ? 'counter' : 'home');
+      await loadPreferences(app.ticket);
     }
   } catch (error) {
     if (id === generation) app.error = issue(error).message;
@@ -128,33 +126,3 @@ export const titles: Record<string, string> = {
   user: 'Pengguna',
   system: 'Pengaturan Sistem',
 };
-function navigate(page: string, initial = '') {
-  app.page = page;
-  app.initial = initial;
-  app.title = titles[page] ?? 'Beranda';
-  app.error = '';
-  app.notice = '';
-}
-export async function go(page: string, initial = '') {
-  try {
-    if (!app.user) return;
-    if (page === 'counter' && !app.counter) {
-      app.blocked = await call<[number, string][]>('open_counter');
-      return;
-    }
-    if (app.counter && page === 'cash') {
-      await call('show_cash', { initial });
-      return;
-    }
-    if (!(await allowLeave())) return;
-    if (app.counter && page === 'home') {
-      await call('close_counter');
-      return;
-    }
-    if (page !== 'home' && !hasModule(page)) return;
-    app.blocked = [];
-    navigate(page, initial);
-  } catch (e) {
-    app.error = issue(e).message;
-  }
-}

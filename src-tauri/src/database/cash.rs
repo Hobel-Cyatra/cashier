@@ -1,4 +1,5 @@
 use super::{Actor, AppResult, Fault, audit, now};
+use crate::identity::Id;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -23,35 +24,35 @@ pub enum Request {
     },
     Transaction {
         kind: String,
-        account: Option<i64>,
-        destination: Option<i64>,
+        account: Option<Id>,
+        destination: Option<Id>,
         amount: Option<String>,
         description: String,
         post: bool,
-        reversal: Option<i64>,
+        reversal: Option<Id>,
     },
     Post {
-        id: i64,
+        id: Id,
     },
     Adjust {
-        session: i64,
+        session: Id,
         description: String,
     },
     Settings {
         settings: Settings,
     },
     Tariff {
-        id: Option<i64>,
+        id: Option<Id>,
         kind: String,
         lower: String,
         upper: String,
         fee: String,
     },
     RemoveTariff {
-        id: i64,
+        id: Id,
     },
     Activate {
-        accounts: Vec<i64>,
+        accounts: Vec<Id>,
     },
     Open {
         actual: String,
@@ -59,46 +60,46 @@ pub enum Request {
     },
     Payment(Payment),
     Close {
-        session: i64,
+        session: Id,
         closing: String,
     },
     PostSession {
-        session: i64,
+        session: Id,
     },
 }
 
 #[derive(Deserialize, Serialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Defaults {
-    receiver: Option<i64>,
-    source: Option<i64>,
-    fee_account: Option<i64>,
+    receiver: Option<Id>,
+    source: Option<Id>,
+    fee_account: Option<Id>,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
-    sale: Option<i64>,
-    voucher: Option<i64>,
+    sale: Option<Id>,
+    voucher: Option<Id>,
     withdrawal: Defaults,
     transfer: Defaults,
     topup: Defaults,
     platform_fee: String,
-    platform_source: Option<i64>,
+    platform_source: Option<Id>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Payment {
-    session: i64,
+    session: Id,
     kind: String,
     amount: String,
-    receiver: i64,
-    source: Option<i64>,
-    fee_account: Option<i64>,
+    receiver: Id,
+    source: Option<Id>,
+    fee_account: Option<Id>,
     fee: Option<String>,
     platform_fee: Option<String>,
-    platform_source: Option<i64>,
+    platform_source: Option<Id>,
     outgoing: Option<String>,
     #[serde(default)]
     notes: String,

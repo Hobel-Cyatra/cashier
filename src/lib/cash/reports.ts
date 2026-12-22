@@ -3,7 +3,7 @@ import { localTime, type Entry, type Payment, type Session } from './model.js';
 
 const day = (key: string) =>
   new Date(key + 'T00:00:00').toLocaleDateString('id-ID', { dateStyle: 'medium' });
-export function dailyBalances(entries: Entry[], account: number, start: string, end: string) {
+export function dailyBalances(entries: Entry[], account: string, start: string, end: string) {
   const changes = new Map<string, bigint>();
   let first = '';
   for (const entry of entries) {

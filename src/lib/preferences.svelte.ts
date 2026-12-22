@@ -17,34 +17,49 @@ export function carbonTheme(theme: ThemePreference, systemDark: boolean) {
   return theme === 'dark' || (theme === 'system' && systemDark) ? 'g80' : 'g10';
 }
 
-export async function loadPreferences() {
+let accountTicket = '';
+let revision = 0;
+let saveRevision = 0;
+
+export async function loadPreferences(ticket: string) {
+  const read = ++revision;
+  if (ticket !== accountTicket || !ticket) {
+    accountTicket = ticket;
+    ++saveRevision;
+    Object.assign(settings, { theme: 'system', ready: false, saving: false, error: '' });
+  }
   try {
-    if (isTauri()) {
-      const preferences = await invoke<Preferences>('get_preferences');
-      settings.theme = preferences.theme;
-    }
-    settings.ready = true;
+    const theme =
+      ticket && isTauri()
+        ? (await invoke<Preferences>('get_preferences', { ticket })).theme
+        : 'system';
+    if (read === revision) Object.assign(settings, { theme, ready: true, error: '' });
   } catch {
-    settings.error = 'Pengaturan tidak dapat dimuat. Tutup aplikasi lalu coba lagi.';
+    if (read === revision)
+      settings.error = 'Pengaturan tidak dapat dimuat. Tutup aplikasi lalu coba lagi.';
   }
 }
 
 export async function selectTheme(theme: ThemePreference) {
-  if (!settings.ready || settings.saving || theme === settings.theme) return;
-
+  if (
+    !settings.ready ||
+    settings.saving ||
+    theme === settings.theme ||
+    (isTauri() && !accountTicket)
+  )
+    return;
+  ++revision;
+  const save = ++saveRevision;
   const previous = settings.theme;
-  settings.theme = theme;
-  settings.saving = true;
-  settings.error = '';
+  Object.assign(settings, { theme, saving: true, error: '' });
   try {
-    if (isTauri()) {
-      const request: Preferences = { theme };
-      await invoke<void>('set_theme', { request });
-    }
+    if (isTauri()) await invoke<void>('set_theme', { ticket: accountTicket, request: { theme } });
   } catch {
-    settings.theme = previous;
-    settings.error = 'Tema gagal disimpan. Silakan pilih lagi.';
+    if (save === saveRevision) {
+      settings.theme = previous;
+      settings.error = 'Tema gagal disimpan. Silakan pilih lagi.';
+    }
   } finally {
-    settings.saving = false;
+    if (save === saveRevision) settings.saving = false;
   }
 }

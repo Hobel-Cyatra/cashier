@@ -25,33 +25,33 @@ export const status = { active: 'Sesi berjalan', draft: 'Menunggu pembukuan', po
 export type Service = (typeof services)[number];
 export type Kind = (typeof paymentKinds)[number];
 export type Account = {
-  id: number;
+  id: string;
   name: string;
   kind: keyof typeof accountKinds;
   balance: string;
   active: boolean;
 };
 export type Entry = {
-  id: number;
+  id: string;
   kind: keyof typeof entryKinds;
   description: string;
   status: 'draft' | 'posted';
   created: string;
   posted: string | null;
-  session: number | null;
-  reversal: number | null;
-  lines: { account: number; amount: string }[];
+  session: string | null;
+  reversal: string | null;
+  lines: { account: string; amount: string }[];
 };
-type Defaults = { receiver: number | null; source: number | null; feeAccount: number | null };
+type Defaults = { receiver: string | null; source: string | null; feeAccount: string | null };
 export type Settings = Record<Service, Defaults> & {
-  sale: number | null;
-  voucher: number | null;
+  sale: string | null;
+  voucher: string | null;
   platformFee: string;
-  platformSource: number | null;
+  platformSource: string | null;
 };
-export type Tariff = { id: number; kind: Service; lower: string; upper: string; fee: string };
+export type Tariff = { id: string; kind: Service; lower: string; upper: string; fee: string };
 export type Balance = {
-  account: number;
+  account: string;
   opening: string;
   adjustment: string;
   incoming: string;
@@ -59,7 +59,7 @@ export type Balance = {
   balance: string;
 };
 export type Payment = {
-  id: number;
+  id: string;
   kind: Kind;
   created: string;
   cashier: string;
@@ -69,20 +69,20 @@ export type Payment = {
   total: string;
   notes: string;
   lines: {
-    account: number;
+    account: string;
     direction: 'in' | 'out';
     component: 'principal' | 'fee' | 'platform' | 'sale' | 'voucher' | 'custom';
     amount: string;
   }[];
 };
 export type Session = {
-  id: number;
+  id: string;
   status: keyof typeof status;
   opened: string;
   closed: string | null;
   cashier: string;
   closer: string | null;
-  drawer: number;
+  drawer: string;
   actual: string;
   closing: string | null;
   discrepancy: string;
@@ -97,51 +97,51 @@ export type Snapshot = {
   tariffs: Tariff[];
   sessions: Session[];
   active: Session | null;
-  blockers: [number, string][];
+  blockers: [string, string][];
 };
 export type Request =
   | { action: 'account'; name: string; kind: string; amount: string; description: string }
   | {
       action: 'transaction';
       kind: string;
-      account?: number;
-      destination?: number;
+      account?: string;
+      destination?: string;
       amount?: string;
       description: string;
       post: boolean;
-      reversal?: number;
+      reversal?: string;
     }
-  | { action: 'post' | 'removeTariff'; id: number }
-  | { action: 'adjust'; session: number; description: string }
+  | { action: 'post' | 'removeTariff'; id: string }
+  | { action: 'adjust'; session: string; description: string }
   | { action: 'settings'; settings: Settings }
-  | { action: 'tariff'; id?: number; kind: Service; lower: string; upper: string; fee: string }
-  | { action: 'activate'; accounts: number[] }
+  | { action: 'tariff'; id?: string; kind: Service; lower: string; upper: string; fee: string }
+  | { action: 'activate'; accounts: string[] }
   | { action: 'open'; actual: string; confirmation: string }
   | {
       action: 'payment';
-      session: number;
+      session: string;
       kind: Kind;
       amount: string;
-      receiver: number;
-      source?: number;
-      feeAccount?: number;
+      receiver: string;
+      source?: string;
+      feeAccount?: string;
       fee?: string;
       platformFee?: string;
-      platformSource?: number | null;
+      platformSource?: string | null;
       outgoing?: string;
       notes?: string;
     }
-  | { action: 'close'; session: number; closing: string }
-  | { action: 'postSession'; session: number };
+  | { action: 'close'; session: string; closing: string }
+  | { action: 'postSession'; session: string };
 export type Save = (request: Request) => Promise<void>;
 
-export function accountName(accounts: Account[], id: number) {
+export function accountName(accounts: Account[], id: string) {
   return accounts.find((a) => a.id === id)?.name ?? 'Akun #' + id;
 }
 export function choices(accounts: Account[], optional = false) {
   return [
     { value: '', label: optional ? 'Belum diatur' : 'Pilih akun' },
-    ...accounts.map((a) => ({ value: String(a.id), label: a.name + ' · ' + accountKinds[a.kind] })),
+    ...accounts.map((a) => ({ value: a.id, label: a.name + ' · ' + accountKinds[a.kind] })),
   ];
 }
 export const localized = (value: string) => formatMoney(units(value));

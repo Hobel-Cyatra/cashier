@@ -7,11 +7,41 @@ pub mod cash;
 #[cfg(test)]
 mod tests;
 
-const MIGRATIONS: &[M<'_>] = &[
-    M::up(include_str!("../migrations/001_preferences.sql")),
-    M::up(include_str!("../migrations/002_identity.sql")),
-    M::up(include_str!("../migrations/003_cash.sql")),
-];
+const MIGRATIONS: &[M<'_>] = &[M::up(include_str!("../migrations/001_initial.sql"))];
+pub const UNSUPPORTED_SCHEMA: &str = "Versi basis data tidak didukung. Tutup aplikasi dan hubungi administrator untuk mencadangkan serta mereset basis data praproduksi.";
+
+fn migrate(connection: &mut Connection) -> Result<()> {
+    let version: i64 = connection.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let marked: i64 = connection.pragma_query_value(None, "application_id", |r| r.get(0))?;
+    let has_tables: bool = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !matches!(
+        (version, marked, has_tables),
+        (0, 0, false) | (1, 1212367705, true)
+    ) {
+        return Err(UNSUPPORTED_SCHEMA.into());
+    }
+    use rusqlite::functions::FunctionFlags;
+    connection.create_scalar_function(
+        "uuid_v7",
+        0,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_INNOCUOUS,
+        |_| Ok(Id::new().to_string()),
+    )?;
+    connection.create_scalar_function(
+        "is_uuid_v7",
+        1,
+        FunctionFlags::SQLITE_UTF8
+            | FunctionFlags::SQLITE_INNOCUOUS
+            | FunctionFlags::SQLITE_DETERMINISTIC,
+        |args| Ok(args.get::<String>(0)?.parse::<Id>().is_ok()),
+    )?;
+    Migrations::from_slice(MIGRATIONS).to_latest(connection)?;
+    Ok(())
+}
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -23,8 +53,8 @@ impl Database {
         let mut connection = Connection::open(directory.join("cashier.sqlite3"))?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
+        migrate(&mut connection)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
-        Migrations::from_slice(MIGRATIONS).to_latest(&mut connection)?;
         let contract: (i64, String, i64) = connection.query_row(
             "SELECT version,currency,scale FROM money_contract ORDER BY version DESC LIMIT 1",
             [],
@@ -36,31 +66,42 @@ impl Database {
         Ok(Self(Mutex::new(connection)))
     }
 
-    pub fn preferences(&self) -> Result<Preferences> {
-        let connection = self.0.lock().map_err(|_| "Database lock poisoned")?;
-        let stored: String =
-            connection.query_row("SELECT theme FROM preferences WHERE id = 1", [], |row| {
-                row.get(0)
-            })?;
+    pub fn preferences(&self, ticket: Option<&str>) -> AppResult<Preferences> {
+        if let Some(ticket) = ticket.filter(|s| !s.is_empty()) {
+            return self.transact(false, |c| {
+                if let Some((user, stored)) = current(c)?
+                    && ticket == stored
+                {
+                    let theme: String =
+                        c.query_row("SELECT theme FROM users WHERE id=?", [user.id], |r| {
+                            r.get(0)
+                        })?;
+                    return Ok(Preferences {
+                        theme: Theme::parse(&theme).ok_or_else(Fault::internal)?,
+                    });
+                }
+                Ok(Preferences {
+                    theme: Theme::System,
+                })
+            });
+        }
         Ok(Preferences {
-            theme: Theme::parse(&stored).ok_or("Unknown stored theme")?,
+            theme: Theme::System,
         })
     }
 
-    pub fn set_theme(&self, theme: Theme) -> Result<()> {
-        let connection = self.0.lock().map_err(|_| "Database lock poisoned")?;
-        let updated = connection.execute(
-            "UPDATE preferences SET theme = ?1 WHERE id = 1",
-            [theme.as_str()],
-        )?;
-        if updated != 1 {
-            return Err("Missing preferences row".into());
-        }
-        Ok(())
+    pub fn set_theme(&self, ticket: &str, theme: Theme) -> AppResult<()> {
+        self.authorized(ticket, true, |c, a| {
+            c.execute(
+                "UPDATE users SET theme=? WHERE id=?",
+                params![theme.as_str(), a.id],
+            )?;
+            Ok(())
+        })
     }
 }
 
-use crate::identity::{self, Action, Owner, Profile, Store};
+use crate::identity::{self, Action, Id, Owner, Profile, Store};
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -110,7 +151,7 @@ pub fn now() -> String {
 
 #[derive(Debug)]
 pub struct Actor {
-    pub id: i64,
+    pub id: Id,
     pub username: String,
     pub owner: bool,
     pub permissions: Vec<String>,
@@ -138,7 +179,7 @@ impl Actor {
     #[cfg(test)]
     pub fn owner() -> Self {
         Self {
-            id: 1,
+            id: "01900000-0000-7000-8000-000000000001".parse().unwrap(),
             username: "owner".into(),
             owner: true,
             permissions: vec![],
@@ -150,10 +191,8 @@ impl Actor {
 pub fn test_db() -> Connection {
     let mut c = Connection::open_in_memory().unwrap();
     c.pragma_update(None, "foreign_keys", true).unwrap();
-    Migrations::from_slice(MIGRATIONS)
-        .to_latest(&mut c)
-        .unwrap();
-    c.execute("INSERT INTO users(id,username,name,password_hash,owner,created_at,created_by) VALUES(1,'owner','Owner','!',1,?1,1)",[now()]).unwrap();
+    migrate(&mut c).unwrap();
+    c.execute("INSERT INTO users(id,username,name,password_hash,owner,created_at,created_by) VALUES(?1,'owner','Owner','!',1,?2,?1)",params![Actor::owner().id,now()]).unwrap();
     c
 }
 
@@ -161,7 +200,7 @@ pub fn audit(
     c: &Connection,
     actor: &Actor,
     code: &str,
-    entity_id: i64,
+    entity_id: Id,
     notes: &str,
 ) -> AppResult<()> {
     let mut parts = code.splitn(3, '.');
@@ -183,14 +222,14 @@ fn list<T>(
         .query_map(args, map)?
         .collect::<rusqlite::Result<Vec<_>>>()?)
 }
-fn actor(c: &Connection, id: i64) -> AppResult<Actor> {
+fn actor(c: &Connection, id: Id) -> AppResult<Actor> {
     let (username, owner) =
         c.query_row("SELECT username,owner FROM users WHERE id=?", [id], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })?;
     let permissions = list(
         c,
-        "SELECT DISTINCT code FROM role_permissions JOIN user_roles USING(role_id) WHERE user_id=? ORDER BY code",
+        "SELECT DISTINCT code FROM role_permissions JOIN permissions ON permissions.id=permission_id JOIN user_roles USING(role_id) WHERE user_id=? ORDER BY code",
         [id],
         |r| r.get(0),
     )?;
@@ -202,7 +241,7 @@ fn actor(c: &Connection, id: i64) -> AppResult<Actor> {
     })
 }
 fn current(c: &Connection) -> AppResult<Option<(Actor, String)>> {
-    let record:Option<(i64,String)>=c.query_row("SELECT u.id,l.ticket FROM login l JOIN users u ON l.user_id=u.id WHERE l.day=? AND u.state='active'
+    let record:Option<(Id,String)>=c.query_row("SELECT u.id,l.ticket FROM login l JOIN users u ON l.user_id=u.id WHERE l.day=? AND u.state='active'
  AND (u.owner=1 OR EXISTS(SELECT 1 FROM user_roles WHERE user_id=u.id))
  AND NOT EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON ur.role_id=r.id WHERE ur.user_id=u.id AND r.archived_at IS NOT NULL)",
  [&now()[..10]],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
@@ -226,15 +265,21 @@ fn stage(c: &Connection) -> AppResult<&'static str> {
     Ok("login")
 }
 
-fn profile(c: &Connection, id: i64) -> AppResult<Value> {
+fn profile(c: &Connection, id: Id) -> AppResult<Value> {
     Ok(c.query_row("SELECT username,name,mobile,email,phone,address,npwp,state FROM users WHERE id=?",[id],|r|Ok(json!({
  "id":id,"username":r.get::<_,String>(0)?,"name":r.get::<_,String>(1)?,"mobile":r.get::<_,String>(2)?,
  "email":r.get::<_,String>(3)?,"phone":r.get::<_,String>(4)?,"address":r.get::<_,String>(5)?,"npwp":r.get::<_,String>(6)?,"state":r.get::<_,String>(7)?
  })))?)
 }
-fn unique(c: &Connection, id: i64, username: &str, mobile: &str, email: &str) -> AppResult<()> {
+fn unique(
+    c: &Connection,
+    id: Option<Id>,
+    username: &str,
+    mobile: &str,
+    email: &str,
+) -> AppResult<()> {
     let conflict=c.query_row("SELECT CASE WHEN username=?2 OR mobile=?2 OR email=?2 THEN 'username' WHEN ?3<>'' AND (mobile=?3 OR username=?3) THEN 'mobile' ELSE 'email' END
- FROM users WHERE id<>?1 AND (username=?2 OR mobile=?2 OR email=?2 OR (?3<>'' AND (mobile=?3 OR username=?3)) OR (?4<>'' AND email=?4)) LIMIT 1",
+ FROM users WHERE id IS NOT ?1 AND (username=?2 OR mobile=?2 OR email=?2 OR (?3<>'' AND (mobile=?3 OR username=?3)) OR (?4<>'' AND email=?4)) LIMIT 1",
  params![id,username,mobile,email],|r|r.get::<_,String>(0)).optional()?;
     if let Some(field) = conflict {
         return Err(Fault::new(
@@ -346,19 +391,22 @@ impl Database {
                 return Err(Fault::new("mobile", "Masukkan nomor HP toko."));
             }
             identity::contact(&input.mobile, "")?;
+            let owner = c.query_row("SELECT id FROM users WHERE owner=1", [], |r| r.get(0))?;
+            let store = Id::new();
             c.execute(
-                "INSERT INTO store VALUES(1,?,?,?,?,?,?,?,1)",
+                "INSERT INTO store(id,name,address,company,phone,mobile,npwp,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)",
                 params![
+                    store,
                     input.name.trim(),
                     input.address.trim(),
                     input.company.trim(),
                     input.phone,
                     input.mobile,
                     input.npwp,
-                    now()
+                    now(), owner
                 ],
             )?;
-            audit(c, &actor(c, 1)?, "system.store.create", 1, &input.name)
+            audit(c, &actor(c, owner)?, "system.store.create", store, &input.name)
         })
     }
     pub fn login(&self, identifier: &str, password: &str) -> AppResult<()> {
@@ -394,8 +442,9 @@ fn create_owner(c: &Connection, input: Owner) -> AppResult<()> {
         &input.phone,
     )?;
     let hash = identity::new_hash(&input.password, &input.confirm)?;
-    c.execute("INSERT INTO users(id,name,username,password_hash,mobile,email,phone,owner,created_at,created_by) VALUES(1,?,?,?,?,?,?,1,?,1)",params![input.name.trim(),input.username,hash,input.mobile,input.email,input.phone,now()])?;
-    audit(c, &actor(c, 1)?, "user.account.create", 1, "System Owner")
+    let id = Id::new();
+    c.execute("INSERT INTO users(id,name,username,password_hash,mobile,email,phone,owner,created_at,created_by) VALUES(?1,?2,?3,?4,?5,?6,?7,1,?8,?1)",params![id,input.name.trim(),input.username,hash,input.mobile,input.email,input.phone,now()])?;
+    audit(c, &actor(c, id)?, "user.account.create", id, "System Owner")
 }
 
 fn sign_in(c: &Connection, identifier: &str, password: &str) -> AppResult<()> {
@@ -411,22 +460,28 @@ fn sign_in(c: &Connection, identifier: &str, password: &str) -> AppResult<()> {
     let invalid = || {
         Fault::new(
             "password",
-            "Data login tidak cocok atau akun tidak aktif. Periksa identitas dan password Anda.",
+            "Identitas atau password salah. Periksa kembali data login Anda.",
         )
     };
-    let (id, stored): (i64, String) = c
+    let (id, stored, state): (Id, String, String) = c
         .query_row(
-            "SELECT id,password_hash FROM users WHERE username=?1 OR mobile=?1 OR email=?1",
+            "SELECT id,password_hash,state FROM users WHERE username=?1 OR mobile=?1 OR email=?1",
             [identifier.trim()],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?
         .ok_or_else(invalid)?;
     if !identity::matches(password, &stored) {
         return Err(invalid());
     }
+    if state != "active" {
+        return Err(Fault::new(
+            "identifier",
+            "Akun tidak aktif. Hubungi administrator untuk mengaktifkannya kembali.",
+        ));
+    }
     c.execute(
-        "INSERT OR REPLACE INTO login VALUES(1,?,?,?)",
+        "INSERT INTO login(user_id,day,ticket) VALUES(?,?,?) ON CONFLICT(singleton) DO UPDATE SET user_id=excluded.user_id,day=excluded.day,ticket=excluded.ticket",
         params![id, &now()[..10], identity::ticket()?],
     )?;
     let (actor, _) = current(c)?.ok_or_else(invalid)?;
@@ -450,7 +505,7 @@ fn admin_data(c: &Connection, a: &Actor, section: &str) -> AppResult<Value> {
                     [],
                     |r| {
                         Ok((
-                            r.get::<_, i64>(0)?,
+                            r.get::<_, Id>(0)?,
                             r.get::<_, String>(1)?,
                             r.get::<_, bool>(2)?,
                         ))
@@ -468,7 +523,7 @@ fn admin_data(c: &Connection, a: &Actor, section: &str) -> AppResult<Value> {
                         c,
                         "SELECT role_id FROM user_roles WHERE user_id=?",
                         [id],
-                        |r| r.get::<_, i64>(0)
+                        |r| r.get::<_, Id>(0)
                     )?);
                     accounts.push(account)
                 }
@@ -482,16 +537,20 @@ fn admin_data(c: &Connection, a: &Actor, section: &str) -> AppResult<Value> {
             {
                 let mut roles = list(
                     c,
-                    "SELECT id,name,builtin,archived_at FROM roles ORDER BY archived_at IS NOT NULL,id",
+                    "SELECT id,name,builtin,archived_at FROM roles ORDER BY archived_at IS NOT NULL,created_at,name",
                     [],
                     |r| {
                         Ok(
-                            json!({"id":r.get::<_,i64>(0)?,"name":r.get::<_,String>(1)?,"builtin":r.get::<_,bool>(2)?,"archived":r.get::<_,Option<String>>(3)?}),
+                            json!({"id":r.get::<_,Id>(0)?,"name":r.get::<_,String>(1)?,"builtin":r.get::<_,bool>(2)?,"archived":r.get::<_,Option<String>>(3)?}),
                         )
                     },
                 )?;
                 for role in &mut roles {
-                    let codes = role_codes(c, role["id"].as_i64().ok_or_else(Fault::internal)?)?;
+                    let codes = role_codes(
+                        c,
+                        serde_json::from_value(role["id"].clone())
+                            .map_err(|_| Fault::internal())?,
+                    )?;
                     role["manageable"] = json!(codes.iter().all(|code| a.can(code)));
                     if section == "roles" && a.can("user.permission.read") {
                         role["permissions"] = json!(codes);
@@ -514,7 +573,7 @@ fn admin_data(c: &Connection, a: &Actor, section: &str) -> AppResult<Value> {
             a.require("system.rule.read")?;
             data["rules"] = json!(list(
                 c,
-                "SELECT kind,enabled,minimum FROM description_rules ORDER BY rowid",
+                "SELECT kind,enabled,minimum FROM description_rules ORDER BY CASE kind WHEN 'opening' THEN 0 WHEN 'income' THEN 1 WHEN 'expense' THEN 2 WHEN 'transfer' THEN 3 WHEN 'adjustment' THEN 4 ELSE 5 END",
                 [],
                 |r| Ok(
                     json!({"kind":r.get::<_,String>(0)?,"enabled":r.get::<_,bool>(1)?,"minimum":r.get::<_,i64>(2)?})
@@ -525,10 +584,10 @@ fn admin_data(c: &Connection, a: &Actor, section: &str) -> AppResult<Value> {
             a.require("system.activity.read")?;
             data["entries"] = json!(list(
                 c,
-                "SELECT l.id,l.module,l.entity,l.operation,u.username,l.entity_id,l.notes,l.occurred_at FROM activity l JOIN users u ON u.id=l.actor ORDER BY l.id DESC",
+                "SELECT l.id,l.module,l.entity,l.operation,u.username,l.entity_id,l.notes,l.occurred_at FROM activity l JOIN users u ON u.id=l.actor ORDER BY l.occurred_at DESC,l.id DESC",
                 [],
                 |r| Ok(
-                    json!({"id":r.get::<_,i64>(0)?,"module":r.get::<_,String>(1)?,"entity":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"actor":r.get::<_,String>(4)?,"entityId":r.get::<_,i64>(5)?,"notes":r.get::<_,String>(6)?,"time":r.get::<_,String>(7)?})
+                    json!({"id":r.get::<_,Id>(0)?,"module":r.get::<_,String>(1)?,"entity":r.get::<_,String>(2)?,"operation":r.get::<_,String>(3)?,"actor":r.get::<_,String>(4)?,"entityId":r.get::<_,Id>(5)?,"notes":r.get::<_,String>(6)?,"time":r.get::<_,String>(7)?})
                 )
             )?);
         }
@@ -623,23 +682,40 @@ fn apply_action(c: &Connection, a: &Actor, request: Action) -> AppResult<Value> 
                 id
             } else {
                 identity::validate_user(&p.name, &p.username, &p.mobile, &p.email, &p.phone)?;
-                unique(c, 0, &p.username, &p.mobile, &p.email)?;
+                unique(c, None, &p.username, &p.mobile, &p.email)?;
                 let password = identity::generated_password()?;
                 let hash = identity::new_hash(&password, &password)?;
-                c.execute("INSERT INTO users(username,name,mobile,email,address,phone,npwp,password_hash,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
- params![p.username,p.name.trim(),p.mobile,p.email,p.address.trim(),p.phone,p.npwp,hash,now(),a.id])?;
+                let id = Id::new();
+                c.execute("INSERT INTO users(id,username,name,mobile,email,address,phone,npwp,password_hash,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+ params![id,p.username,p.name.trim(),p.mobile,p.email,p.address.trim(),p.phone,p.npwp,hash,now(),a.id])?;
                 result = json!(password);
-                c.last_insert_rowid()
+                id
             };
             for role in &roles {
-                c.execute("INSERT INTO user_roles VALUES(?,?)", params![id, role])?;
+                c.execute(
+                    "INSERT INTO user_roles(user_id,role_id) VALUES(?,?)",
+                    params![id, role],
+                )?;
             }
-            audit(c, a, code, id, &format!("{} · Peran {roles:?}", p.username))?;
+            audit(
+                c,
+                a,
+                code,
+                id,
+                &format!(
+                    "{} · Peran {}",
+                    p.username,
+                    roles
+                        .iter()
+                        .map(Id::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )?;
         }
         Action::Status { id, state } => {
             a.require("user.account.status")?;
-            if !can_manage(c, a, id)? || !matches!(state.as_str(), "active" | "locked" | "disabled")
-            {
+            if !can_manage(c, a, id)? || !matches!(state.as_str(), "active" | "disabled") {
                 return Err(Fault::denied());
             }
             c.execute(
@@ -653,8 +729,7 @@ fn apply_action(c: &Connection, a: &Actor, request: Action) -> AppResult<Value> 
                 id,
                 match state.as_str() {
                     "active" => "Aktif",
-                    "disabled" => "Nonaktif",
-                    _ => "Terkunci",
+                    _ => "Nonaktif",
                 },
             )?;
         }
@@ -698,8 +773,8 @@ fn apply_action(c: &Connection, a: &Actor, request: Action) -> AppResult<Value> 
                 return Err(Fault::new("name", "Masukkan nama peran."));
             }
             if c.query_row(
-                "SELECT EXISTS(SELECT 1 FROM roles WHERE name=? AND id<>?)",
-                params![name, id.unwrap_or(0)],
+                "SELECT EXISTS(SELECT 1 FROM roles WHERE name=? AND id IS NOT ?)",
+                params![name, id],
                 |r| r.get::<_, bool>(0),
             )? {
                 return Err(Fault::new(
@@ -712,14 +787,15 @@ fn apply_action(c: &Connection, a: &Actor, request: Action) -> AppResult<Value> 
                 c.execute("DELETE FROM role_permissions WHERE role_id=?", [id])?;
                 id
             } else {
+                let id = Id::new();
                 c.execute(
-                    "INSERT INTO roles(name,created_at,created_by) VALUES(?,?,?)",
-                    params![name, now(), a.id],
+                    "INSERT INTO roles(id,name,created_at,created_by) VALUES(?,?,?,?)",
+                    params![id, name, now(), a.id],
                 )?;
-                c.last_insert_rowid()
+                id
             };
             for perm in permissions {
-                if c.execute("INSERT OR IGNORE INTO role_permissions SELECT ?,code FROM permissions WHERE code=?",params![id,perm])?!=1{return Err(Fault::new("permissions","Pilih izin yang tersedia tanpa duplikasi."))}
+                if c.execute("INSERT OR IGNORE INTO role_permissions(role_id,permission_id) SELECT ?,id FROM permissions WHERE code=?",params![id,perm])?!=1{return Err(Fault::new("permissions","Pilih izin yang tersedia tanpa duplikasi."))}
             }
             audit(c, a, code, id, name)?;
         }
@@ -743,7 +819,7 @@ fn apply_action(c: &Connection, a: &Actor, request: Action) -> AppResult<Value> 
             }
             if c.execute("UPDATE description_rules SET enabled=?,minimum=?,modified_at=?,modified_by=? WHERE kind=?",params![enabled,minimum,now(),a.id,kind])?!=1{return Err(Fault::denied())}
             let id = c.query_row(
-                "SELECT rowid FROM description_rules WHERE kind=?",
+                "SELECT id FROM description_rules WHERE kind=?",
                 [&kind],
                 |r| r.get(0),
             )?;
@@ -780,15 +856,15 @@ fn apply_action(c: &Connection, a: &Actor, request: Action) -> AppResult<Value> 
     Ok(result)
 }
 
-fn role_codes(c: &Connection, id: i64) -> AppResult<Vec<String>> {
+fn role_codes(c: &Connection, id: Id) -> AppResult<Vec<String>> {
     list(
         c,
-        "SELECT code FROM role_permissions WHERE role_id=?",
+        "SELECT code FROM role_permissions JOIN permissions ON permissions.id=permission_id WHERE role_id=?",
         [id],
         |r| r.get(0),
     )
 }
-fn check_role(c: &Connection, a: &Actor, id: i64) -> AppResult<()> {
+fn check_role(c: &Connection, a: &Actor, id: Id) -> AppResult<()> {
     if role_codes(c, id)?.iter().all(|code| a.can(code)) {
         Ok(())
     } else {
@@ -798,16 +874,16 @@ fn check_role(c: &Connection, a: &Actor, id: i64) -> AppResult<()> {
         ))
     }
 }
-fn can_manage(c: &Connection, a: &Actor, id: i64) -> AppResult<bool> {
+fn can_manage(c: &Connection, a: &Actor, id: Id) -> AppResult<bool> {
     if id == a.id {
         return Ok(false);
     }
     let target = actor(c, id)?;
     Ok(!target.owner && target.permissions.iter().all(|p| a.can(p)))
 }
-fn update_profile(c: &Connection, a: &Actor, id: i64, p: &Profile) -> AppResult<()> {
+fn update_profile(c: &Connection, a: &Actor, id: Id, p: &Profile) -> AppResult<()> {
     identity::validate_user(&p.name, &p.username, &p.mobile, &p.email, &p.phone)?;
-    unique(c, id, &p.username, &p.mobile, &p.email)?;
+    unique(c, Some(id), &p.username, &p.mobile, &p.email)?;
     if c.execute("UPDATE users SET name=?,mobile=?,email=?,address=?,phone=?,npwp=?,modified_at=?,modified_by=? WHERE id=? AND username=? COLLATE BINARY",
  params![p.name.trim(),p.mobile,p.email,p.address.trim(),p.phone,p.npwp,now(),a.id,id,p.username])?!=1{return Err(Fault::new("username","Username tidak dapat diubah."))}
     Ok(())

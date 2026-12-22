@@ -58,6 +58,10 @@ h3 {
   flex-wrap: wrap;
   min-width: 0;
 }
+.row > :is(span, strong, p),
+.records :is(th, td) {
+  overflow-wrap: anywhere;
+}
 .workspace {
   display: flex;
   align-items: flex-start;

@@ -8,6 +8,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import Button from 'carbon-components-svelte/src/Button/Button.svelte';
   import Modal from 'carbon-components-svelte/src/Modal/Modal.svelte';
+  import type { IconComponent } from 'carbon-components-svelte/src/utils/icon-component.js';
   import { app, issue, type Issue } from '../app.svelte.js';
   import { formKey, type Validation } from './Field.svelte';
 
@@ -16,6 +17,9 @@
     confirm?: string;
     disabled?: boolean;
     submit: () => Promise<void>;
+    icon?: IconComponent;
+    iconDescription?: string;
+    size?: 'sm';
   };
   let {
     children,
@@ -27,6 +31,9 @@
     dirty = true,
     danger = false,
     alternate,
+    icon,
+    iconDescription,
+    size,
   }: Action & {
     children?: Snippet;
     errors?: Record<string, string>;
@@ -41,7 +48,9 @@
   let open = $state(false);
   let secondary = $state(false);
   const selected = $derived(
-    secondary && alternate ? alternate : { submit, label, confirm, disabled },
+    secondary && alternate
+      ? alternate
+      : { submit, label, confirm, disabled, icon, iconDescription, size },
   );
   const fields = new SvelteMap<string, boolean>();
   const serverField = $derived(failure && fields.has(failure.field));
@@ -136,8 +145,13 @@
         kind={danger ? 'danger' : 'primary'}
         type="submit"
         disabled={busy || invalid || disabled}
+        icon={selected.icon}
+        iconDescription={selected.iconDescription}
+        portalTooltip
+        iconOnly={Boolean(selected.icon)}
+        size={selected.size}
       >
-        {busy && !secondary ? 'Memproses…' : label}
+        {#if !selected.icon}{busy && !secondary ? 'Memproses…' : label}{/if}
       </Button>
       {#if alternate}
         <Button

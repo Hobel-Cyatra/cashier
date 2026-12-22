@@ -1,7 +1,7 @@
 import type { Profile } from '../app.svelte.js';
 export type Permission = { code: string; label: string; entity: string; description: string };
 export type Role = {
-  id: number;
+  id: string;
   name: string;
   builtin: boolean;
   manageable: boolean;
@@ -9,20 +9,20 @@ export type Role = {
   permissions?: string[];
 };
 export type Account = Profile & {
-  id: number;
+  id: string;
   owner?: boolean;
   manageable: boolean;
-  roles: number[];
-  state: 'active' | 'disabled' | 'locked';
+  roles: string[];
+  state: 'active' | 'disabled';
 };
 export type Rule = { kind: string; enabled: boolean; minimum: number };
 export type Log = {
-  id: number;
+  id: string;
   module: string;
   entity: string;
   operation: string;
   actor: string;
-  entityId: number;
+  entityId: string;
   notes: string;
   time: string;
 };

@@ -1,15 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createRawSnippet, mount, tick, unmount } from 'svelte';
+import { mount, tick, unmount } from 'svelte';
 import { invoke } from '@tauri-apps/api/core';
-import { carbonTheme, loadPreferences, settings } from './preferences.svelte.js';
+import { carbonTheme, loadPreferences, selectTheme, settings } from './preferences.svelte.js';
 import Page from './ThemePicker.svelte';
-import Layout from '../routes/+layout.svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true }));
-const show = vi.hoisted(() => vi.fn());
-vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ show }) }));
 
-beforeEach(() => {
+beforeEach(async () => {
+  await loadPreferences('');
   Object.assign(settings, { ready: false, saving: false, error: '', theme: 'system' });
 });
 
@@ -18,26 +16,33 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it('applies the system theme before showing the window and follows later OS changes', async () => {
-  const query = Object.assign(new EventTarget(), { matches: true });
-  vi.stubGlobal('matchMedia', () => query);
-  vi.mocked(invoke).mockResolvedValueOnce({ theme: 'system' });
-  const root = document.documentElement;
-  show.mockImplementation(() => root.getAttribute('theme'));
-  const children = createRawSnippet(() => ({ render: () => '<div></div>' }));
-  const layout = mount(Layout, { target: document.body, props: { children } });
-  try {
-    await vi.waitFor(() => expect(show).toHaveReturnedWith('g80'));
-    query.matches = false;
-    query.dispatchEvent(new Event('change'));
-    await tick();
-    expect(root.getAttribute('theme')).toBe('g10');
-    expect(invoke).toHaveBeenCalledExactlyOnceWith('get_preferences');
-  } finally {
-    await unmount(layout);
-    root.removeAttribute('theme');
-    root.style.removeProperty('color-scheme');
-  }
+it('ignores late preference reads after switching users or signing out', async () => {
+  const old = Promise.withResolvers<{ theme: string }>();
+  vi.mocked(invoke).mockReturnValueOnce(old.promise).mockResolvedValueOnce({ theme: 'light' });
+  const pending = loadPreferences('first');
+  await loadPreferences('second');
+  old.resolve({ theme: 'dark' });
+  await pending;
+  expect(settings.theme).toBe('light');
+  await loadPreferences('');
+  await selectTheme('dark');
+  expect(settings.theme).toBe('system');
+  expect(invoke).toHaveBeenCalledTimes(2);
+});
+
+it('does not roll back the next user’s theme on a late save failure', async () => {
+  const pending = Promise.withResolvers<void>();
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ theme: 'dark' })
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ theme: 'light' });
+  await loadPreferences('first');
+  const saving = selectTheme('system');
+  await loadPreferences('second');
+  pending.reject(new Error('stale write'));
+  await saving;
+  expect(settings.theme).toBe('light');
+  expect(settings.error).toBe('');
 });
 
 it('follows the OS only for the system preference', () => {
@@ -49,7 +54,7 @@ it('follows the OS only for the system preference', () => {
 
 it('uses a safe Indonesian message when startup fails', async () => {
   vi.mocked(invoke).mockRejectedValueOnce(new Error('sensitive database path'));
-  await loadPreferences();
+  await loadPreferences('first');
   expect(settings.ready).toBe(false);
   expect(settings.error).toMatch(/^Pengaturan tidak dapat dimuat/);
   expect(settings.error).not.toContain('sensitive');
@@ -60,7 +65,7 @@ it('restores the saved tile, saves a selection and rolls back a failed change', 
     .mockResolvedValueOnce({ theme: 'dark' })
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce(new Error('technical details'));
-  await loadPreferences();
+  await loadPreferences('first');
   const target = document.body.appendChild(document.createElement('div'));
   const page = mount(Page, { target });
   const tile = (value: string) =>
@@ -72,7 +77,10 @@ it('restores the saved tile, saves a selection and rolls back a failed change', 
     await tick();
     await vi.waitFor(() => expect(settings.saving).toBe(false));
     await tick();
-    expect(invoke).toHaveBeenCalledWith('set_theme', { request: { theme: 'light' } });
+    expect(invoke).toHaveBeenCalledWith('set_theme', {
+      ticket: 'first',
+      request: { theme: 'light' },
+    });
     expect(settings.theme).toBe('light');
     tile('system').click();
     await tick();
