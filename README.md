@@ -72,7 +72,7 @@ Set `PG_BIN` to a local PostgreSQL installation's binary directory. Run `cargo t
 
 ## Optional repository tools
 
-The project includes the [records-ui skill](.agents/skills/records-ui/SKILL.md) for tables and record lists. Codex can discover it in this checkout without running the optional installer. Invoke it explicitly with `$records-ui`.
+Codex can discover both project skills in this checkout without running the optional installer. Use [`$carbon-ui`](.agents/skills/carbon-ui/SKILL.md) for new pages, UI changes and audits. It starts with the [Carbon Components Svelte index](https://svelte.carbondesignsystem.com/llms.txt) to choose built-in controls and minimize customization. For tables and record lists, also use [`$records-ui`](.agents/skills/records-ui/SKILL.md).
 
 The [Svelte MCP server](https://svelte.dev/docs/mcp/remote-setup) provides documentation through `.codex/config.toml` and `opencode.json` for trusted Codex and OpenCode 2 projects. Only section listing and documentation retrieval are enabled. These calls require internet access. Check with `codex mcp get svelte` or `opencode mcp list`. Use Cargo, Clippy, local Carbon types, upstream docs and temporary database tests for the other layers. No agent needs live database or desktop access.
 

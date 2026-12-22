@@ -11,13 +11,18 @@ Read this file and inspect relevant code and tests before editing. Keep changes 
 - Start with `npm ci` and `npm run dev`. Use only Vitest and Rust unit tests plus isolated Rust integration tests. Do not add browser, GUI, end-to-end or visual regression automation.
 - Run `npm run format`, `npm run format:check`, `npm run check`, `npm run lint` and `npm test` for relevant changes. Verify release or packaging changes with `npm run build`. Report actual outcomes, assumptions, skipped checks and unresolved issues.
 
+## UI design and audits
+
+Use the project-local [carbon-ui skill](.agents/skills/carbon-ui/SKILL.md) for every new page, UI change and UI audit. Before designing a page or choosing controls, open the [Carbon Components Svelte index](https://svelte.carbondesignsystem.com/llms.txt), read the relevant component docs and verify the API against the installed version.
+
+Use the most specific built-in component and its public options. Reuse existing project bindings. Keep CSS to layout and spacing. Only customize for a concrete unmet need, explain the gap and keep the change local. Check long values, narrow windows, keyboard access and both themes.
+
 ## Tables and record lists
 
 Use the project-local [records-ui skill](.agents/skills/records-ui/SKILL.md) whenever creating, changing or reviewing a table or record list, including embedded lists, history and report views. Start from **Log Aktivitas** and its component tests. Adapt the controls to the user's task, data and permissions.
 
 - For each view, decide how users identify, find, compare and act on records. Consider search, dependent filters, sorting, date ranges and presets, column visibility, pagination, details and row actions. Prioritize speed and clarity, then refine spacing and visual hierarchy.
 - Keep internal IDs and UUIDs out of visible rows and columns. Use meaningful labels and offer copy or details when users need an exact ID.
-- Always consult the [Carbon Components Svelte index](https://svelte.carbondesignsystem.com/llms.txt) for the specific interaction. Use the built-in component that fits and confirm its API against the installed version.
 
 ## Form validation
 

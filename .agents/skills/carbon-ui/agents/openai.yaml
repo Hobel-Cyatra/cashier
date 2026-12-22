@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Desain dan Audit UI Carbon'
+  short_description: 'Rancang dan audit halaman dengan komponen bawaan Carbon'
+  default_prompt: 'Gunakan $carbon-ui untuk meninjau halaman ini, memeriksa katalog Carbon, dan memilih komponen bawaan yang sesuai dengan kebutuhan pengguna.'
