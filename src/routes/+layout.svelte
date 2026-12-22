@@ -47,6 +47,7 @@
   const dark = $derived(carbonTheme(settings.theme, systemDark.current) === 'g80');
   const desktop = isTauri();
   let checked = $state(false);
+  let confirmHome = $state(false);
   const header = $derived(app.user ? (page.data.title ?? 'Beranda') : 'Hobel Cyatra');
   const when = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' });
   function fail(e: unknown) {
@@ -97,6 +98,15 @@
     } catch (error) {
       fail(error);
     }
+  }
+  function goHome() {
+    if (!app.counter && page.url.pathname === '/') return;
+    confirmHome = true;
+  }
+  async function leaveHome() {
+    confirmHome = false;
+    if (app.counter) await closeCounter();
+    else await goto(resolve('/' as '')).catch(fail);
   }
   async function toggleFullScreen(e: KeyboardEvent) {
     if (e.key !== 'F11' || e.altKey || e.ctrlKey || e.metaKey || !desktop) return;
@@ -207,8 +217,7 @@
       icon={Home}
       iconDescription="Beranda"
       portalTooltip
-      href={app.counter ? undefined : '/'}
-      onclick={app.counter ? closeCounter : undefined}
+      onclick={goHome}
     />
   {:else}<img src={logo} alt="" width="32" height="32" />{/if}
   <strong>{header}</strong>
@@ -286,6 +295,21 @@
       primaryButtonText="Buang perubahan"
       secondaryButtonText="Kembali"
     />
+  </ComposedModal>
+{/if}
+{#if confirmHome}
+  <!-- svelte-ignore event_directive_deprecated (Carbon dispatches modal events) -->
+  <ComposedModal
+    open
+    preventCloseOnClickOutside
+    on:close={() => (confirmHome = false)}
+    on:submit={() => void leaveHome()}
+  >
+    <ModalHeader title="Kembali ke beranda?" iconDescription="Tutup" />
+    <ModalBody>
+      <p>Apa anda yakin kembali ke beranda?</p>
+    </ModalBody>
+    <ModalFooter primaryButtonText="Ya" secondaryButtonText="Batal" />
   </ComposedModal>
 {/if}
 {#if app.blocked.length}

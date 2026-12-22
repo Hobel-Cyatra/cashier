@@ -1,42 +1,62 @@
 # Hobel Cyatra
 
-Hobel Cyatra adalah aplikasi open source yang berfokus kepada usaha yang benar-benar mikro yang bisa di pertimbangkan nano di Indonesia. aplikasi kasir yang tersedia saat ini tidak menyediakan modules yang memungkinkan pengguna mulai dari benar-benar hanya perhitungan sederhana keuangan. 
-Project ini tidak akan berhenti sampai sini, akan berkembang seiring waktu seperti modul Multi UoM, timbangan, print barcode, products, print price tag, supply chain seperti pembelian, supplier, pelanggan,
+**Aplikasi kasir sumber terbuka untuk usaha mikro di Indonesia.**
 
-## Development
-### Windows
-1. Install [Microsoft C++ Build Tools and WebView2](https://v2.tauri.app/start/prerequisites/). Select **Desktop development with C++** with the MSVC x64 tools and Windows SDK. Install the Evergreen WebView2 Runtime if missing.
-2. Install [Rust](https://rustup.rs/) with the stable `x86_64-pc-windows-msvc` toolchain. Run `rustup component add rustfmt clippy`.
-3. Install [Node.js](https://nodejs.org/) 24 LTS or 26 with npm 11. The project uses the local Tauri CLI. Run the following in the repository root.
+Hobel Cyatra dirancang untuk pelaku usaha yang baru mulai mencatat keuangan. Pengguna dapat memulai dari kebutuhan sehari-hari, seperti mencatat uang masuk dan keluar serta memantau saldo kas.
+
+## Rencana pengembangan
+
+- **Produk dan satuan** — Pengelolaan produk, penggunaan beberapa satuan untuk satu produk, dan integrasi dengan timbangan.
+- **Label dan kode batang** — Pencetakan label harga dan kode batang.
+- **Pembelian dan mitra usaha** — Pencatatan pembelian serta pengelolaan data pemasok dan pelanggan.
+
+## Panduan pengembang
+
+Pengembangan saat ini berfokus pada **Windows x64**. Dukungan untuk Linux dan macOS belum menjadi prioritas.
+
+### Persiapan di Windows
+
+1. Pasang [Microsoft C++ Build Tools dan WebView2](https://v2.tauri.app/start/prerequisites/). Pilih **Desktop development with C++** beserta MSVC x64 dan Windows SDK. Pasang Evergreen WebView2 Runtime jika belum tersedia.
+2. Pasang [Rust](https://rustup.rs/) versi stabil untuk `x86_64-pc-windows-msvc`.
+3. Pasang [Node.js](https://nodejs.org/) versi 24 LTS atau 26 dengan npm 11.
+
+### Menjalankan aplikasi
+
+Buka PowerShell di direktori utama proyek, lalu jalankan perintah berikut secara berurutan.
 
 ```powershell
+rustup component add rustfmt clippy
 npm.cmd ci
 npm.cmd run dev
 ```
 
-### Linux
-Not priority, development mac os mungkin akan disiapkan kedepannya
+Saat kompilasi pertama, Cargo mengunduh dependensi Rust. Selama pengembangan, Vite memperbarui antarmuka secara otomatis dan Tauri mengompilasi ulang kode Rust yang berubah. Tekan **Ctrl+C** di terminal untuk menghentikan proses.
 
-### MacOS
-Not priority, development mac os mungkin akan disiapkan kedepannya
+### Perintah pengembangan
 
+| Perintah                   | Kegunaan                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm run dev`              | Menjalankan aplikasi desktop melalui Tauri.                                                |
+| `npm run dev:web`          | Meninjau tema di peramban. Fitur yang memerlukan autentikasi hanya tersedia melalui Tauri. |
+| `npm run check`            | Memeriksa kode Svelte, TypeScript, dan Rust.                                               |
+| `npm run lint`             | Menganalisis kode dengan ESLint dan Clippy.                                                |
+| `npm run format`           | Merapikan kode dengan Prettier dan rustfmt.                                                |
+| `npm run format:check`     | Memeriksa format kode tanpa mengubah berkas.                                               |
+| `npm run test:unit`        | Menjalankan pengujian unit dengan Vitest dan Rust.                                         |
+| `npm run test:integration` | Menjalankan pengujian integrasi Rust dengan basis data SQLite sementara.                   |
+| `npm test`                 | Menjalankan seluruh pengujian unit dan integrasi.                                          |
+| `npm run build:web`        | Menghasilkan berkas statis di direktori `build/`.                                          |
+| `npm run build`            | Membuat aplikasi Windows dan paket instalasi berbahasa Indonesia.                          |
 
-### Commands
-## Development and builds
+> Jika PowerShell memblokir `npm.ps1`, gunakan `npm.cmd` sebagai pengganti `npm` pada perintah di atas.
 
-PowerShell users can use `npm.cmd` for every command if script policy blocks `npm.ps1`. The first build downloads Rust dependencies. Vite serves the frontend at `127.0.0.1:1420` with hot reload. Tauri recompiles Rust changes. Stop development with Ctrl+C.
+### Hasil kompilasi Windows
 
-| Command                                   | Purpose                                                                |
-| ----------------------------------------- | ---------------------------------------------------------------------- |
-| `npm run dev:web`                         | Theme preview only. The authenticated workflows require Tauri.         |
-| `npm run check`                           | Sync SvelteKit types, run Svelte and TypeScript checks, and check Rust |
-| `npm run lint`                            | Run ESLint and Clippy with Rust warnings treated as errors             |
-| `npm run format` / `npm run format:check` | Apply or check Prettier and rustfmt                                    |
-| `npm run test:unit`                       | Run Vitest with jsdom and Rust unit tests                              |
-| `npm run test:integration`                | Run Rust workflows against temporary SQLite databases                  |
-| `npm test`                                | Run both suites                                                        |
-| `npm run build:web`                       | Generate static assets in `build/`                                     |
-| `npm run build`                           | Build the Windows executable and Indonesian NSIS installer             |
+| Hasil           | Lokasi                                      |
+| --------------- | ------------------------------------------- |
+| Aplikasi        | `src-tauri/target/release/hobel-cyatra.exe` |
+| Paket instalasi | `src-tauri/target/release/bundle/nsis/`     |
 
+## Lisensi
 
-The release executable is `src-tauri/target/release/hobel-cyatra.exe`. The installer is in `src-tauri/target/release/bundle/nsis/`.
+Hak cipta © 2026 [Kristain Putra](NOTICE). Hobel Cyatra menggunakan [GNU Affero General Public License versi 3](LICENSE) (AGPL-3.0-only).

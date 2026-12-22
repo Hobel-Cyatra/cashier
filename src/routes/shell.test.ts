@@ -19,10 +19,11 @@ const win = vi.hoisted(() => ({
   listen: vi.fn(),
   destroy: vi.fn(),
 }));
-vi.mock('$app/navigation', () => kit);
-vi.mock('$app/state', () => ({
+const shell = vi.hoisted(() => ({
   page: { url: new URL('http://localhost/cash/accounts'), data: { title: 'Akun Kas' } },
 }));
+vi.mock('$app/navigation', () => kit);
+vi.mock('$app/state', () => ({ page: shell.page }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => win }));
 
@@ -161,6 +162,73 @@ it('opens cross-window cash requests only for the allowed payload and permission
   listener({ payload: 'settings' });
   expect(kit.goto).toHaveBeenCalledExactlyOnceWith('/cash/sessions');
   expect(invoke).not.toHaveBeenCalled();
+});
+
+it('asks before going home from a module and leaves only after confirmation', async () => {
+  mounted = mount(Layout, { target: document.body, props: { children } });
+  await tick();
+  const home = [...document.querySelectorAll<HTMLButtonElement>('header button')].find((node) =>
+    node.textContent?.includes('Beranda'),
+  )!;
+  home.click();
+  await tick();
+  expect(document.body.textContent).toContain('Kembali ke beranda?');
+  expect(kit.goto).not.toHaveBeenCalled();
+  [...document.querySelectorAll<HTMLButtonElement>('button')]
+    .find((node) => node.textContent?.trim() === 'Batal')!
+    .click();
+  await tick();
+  expect(document.body.textContent).not.toContain('Kembali ke beranda?');
+  expect(kit.goto).not.toHaveBeenCalled();
+  home.click();
+  await tick();
+  document.querySelector<HTMLButtonElement>('.bx--modal-footer .bx--btn--secondary')!.click();
+  await tick();
+  expect(document.body.textContent).not.toContain('Kembali ke beranda?');
+  expect(kit.goto).not.toHaveBeenCalled();
+  home.click();
+  await tick();
+  document.querySelector<HTMLButtonElement>('.bx--modal-footer .bx--btn--primary')!.click();
+  await vi.waitFor(() => expect(kit.goto).toHaveBeenCalledExactlyOnceWith('/'));
+});
+
+it('ignores the home button when already on the home page', async () => {
+  shell.page.url.pathname = '/';
+  try {
+    mounted = mount(Layout, { target: document.body, props: { children } });
+    await tick();
+    [...document.querySelectorAll<HTMLButtonElement>('header button')]
+      .find((node) => node.textContent?.includes('Beranda'))!
+      .click();
+    await tick();
+    expect(document.body.textContent).not.toContain('Kembali ke beranda?');
+    expect(kit.goto).not.toHaveBeenCalled();
+  } finally {
+    shell.page.url.pathname = '/cash/accounts';
+  }
+});
+
+it('confirms before closing the quick sale window from its home button', async () => {
+  shell.page.url.pathname = '/counter/register/sale';
+  app.counter = true;
+  try {
+    mounted = mount(Layout, { target: document.body, props: { children } });
+    await tick();
+    const home = [...document.querySelectorAll<HTMLButtonElement>('header button')].find((node) =>
+      node.textContent?.includes('Beranda'),
+    )!;
+    home.click();
+    await tick();
+    expect(document.body.textContent).toContain('Kembali ke beranda?');
+    expect(invoke).not.toHaveBeenCalledWith('close_counter', expect.anything());
+    document.querySelector<HTMLButtonElement>('.bx--modal-footer .bx--btn--primary')!.click();
+    await vi.waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('close_counter', { ticket: 'ticket' }),
+    );
+  } finally {
+    app.counter = false;
+    shell.page.url.pathname = '/cash/accounts';
+  }
 });
 
 it('keeps the sidebar toggle focused in both directions', async () => {

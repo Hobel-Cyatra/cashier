@@ -104,7 +104,9 @@
           </Form>
         </section>
       {:else}
-        <Button icon={Add} onclick={() => (creating = true)}>Tambah akun</Button>
+        <div class="row end">
+          <Button icon={Add} onclick={() => (creating = true)}>Tambah akun</Button>
+        </div>
       {/if}
     {/if}
     <Chart
@@ -116,7 +118,6 @@
         group: 'Saldo dibukukan',
         value: units(a.balance),
       }))}
-      onselect={can('cash.transaction.read') ? show : undefined}
     />
     <section class="panel stack">
       <h2>Daftar akun</h2>
@@ -162,3 +163,9 @@
   </Button>
   <Ledger {data} {save} initial={selected} />
 {/if}
+
+<style>
+  .end {
+    justify-content: flex-end;
+  }
+</style>
